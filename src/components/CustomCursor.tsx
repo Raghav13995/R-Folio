@@ -1,27 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { useFinePointer, useReducedMotionPref } from '../hooks/useMedia';
 
 const LABELS: Record<string, string> = { view: 'VIEW', play: '▶', link: '↗', drag: '↔', close: '✕' };
 
 /**
- * High-FPS custom cursor: pure transform + opacity animation, zero layout reflow,
- * and state updates only when hover target mode changes.
+ * Zero-overhead custom cursor: updates transform directly on DOM via ref (no Framer Motion springs
+ * or React re-renders during pointer motion).
  */
 export default function CustomCursor() {
   const fine = useFinePointer();
   const reduced = useReducedMotionPref();
   const enabled = fine && !reduced;
 
-  const x = useMotionValue(-100);
-  const y = useMotionValue(-100);
-  const sx = useSpring(x, { stiffness: 700, damping: 42, mass: 0.3 });
-  const sy = useSpring(y, { stiffness: 700, damping: 42, mass: 0.3 });
-
+  const elRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<string | null>(null);
   const [hoverLink, setHoverLink] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [down, setDown] = useState(false);
 
   const modeRef = useRef<string | null>(null);
   const linkRef = useRef(false);
@@ -32,8 +26,9 @@ export default function CustomCursor() {
     document.documentElement.classList.add('has-custom-cursor');
 
     const move = (e: PointerEvent) => {
-      x.set(e.clientX);
-      y.set(e.clientY);
+      if (elRef.current) {
+        elRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+      }
       if (!visibleRef.current) {
         visibleRef.current = true;
         setVisible(true);
@@ -50,43 +45,37 @@ export default function CustomCursor() {
         setHoverLink(nextLink);
       }
     };
+
     const leave = () => {
       visibleRef.current = false;
       setVisible(false);
     };
-    const press = () => setDown(true);
-    const release = () => setDown(false);
 
     window.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('pointerleave', leave);
-    window.addEventListener('pointerdown', press, { passive: true });
-    window.addEventListener('pointerup', release, { passive: true });
     return () => {
       document.documentElement.classList.remove('has-custom-cursor');
       window.removeEventListener('pointermove', move);
       document.removeEventListener('pointerleave', leave);
-      window.removeEventListener('pointerdown', press);
-      window.removeEventListener('pointerup', release);
     };
-  }, [enabled, x, y]);
+  }, [enabled]);
 
   if (!enabled) return null;
   const label = mode ? LABELS[mode] : null;
-  const targetScale = label ? (mode === 'view' ? 1 : 0.72) : hoverLink ? 0.48 : 0.14;
+  const scaleClass = label ? (mode === 'view' ? 'h-16 w-16' : 'h-12 w-12') : hoverLink ? 'h-8 w-8' : 'h-2.5 w-2.5';
 
   return (
-    <motion.div
+    <div
+      ref={elRef}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[200] flex h-[72px] w-[72px] items-center justify-center rounded-full will-change-transform"
-      style={{ x: sx, y: sy, translateX: '-50%', translateY: '-50%' }}
-      animate={{
-        scale: down ? targetScale * 0.85 : targetScale,
+      className={`pointer-events-none fixed left-0 top-0 z-[200] flex items-center justify-center rounded-full transition-[width,height,background-color,opacity] duration-150 ease-out will-change-transform ${scaleClass}`}
+      style={{
         opacity: visible ? 1 : 0,
-        backgroundColor: label ? 'rgba(229,19,43,0.92)' : hoverLink ? 'rgba(244,241,236,0.12)' : 'rgba(244,241,236,1)',
+        backgroundColor: label ? 'rgba(229,19,43,0.92)' : hoverLink ? 'rgba(244,241,236,0.16)' : 'rgba(244,241,236,1)',
+        border: hoverLink && !label ? '1px solid rgba(244,241,236,0.7)' : 'none',
       }}
-      transition={{ type: 'spring', stiffness: 450, damping: 32 }}
     >
-      {label && <span className="font-sans text-[12px] font-bold tracking-[0.18em] text-white">{label}</span>}
-    </motion.div>
+      {label && <span className="font-sans text-[11px] font-bold tracking-[0.18em] text-white">{label}</span>}
+    </div>
   );
 }

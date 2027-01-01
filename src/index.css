@@ -115,10 +115,8 @@ body {
 }
 
 .glass {
-  background: linear-gradient(180deg, rgba(24, 24, 32, 0.82), rgba(14, 14, 20, 0.78));
+  background: rgba(16, 16, 22, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .focus-ring:focus-visible,

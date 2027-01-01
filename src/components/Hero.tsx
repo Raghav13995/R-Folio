@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react';
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { education, experience, profile, projects, type ProfileId } from '../data/portfolio';
-import { useFinePointer } from '../hooks/useMedia';
 import { useSmoothScroll } from '../hooks/smoothScroll';
 import { EASE, Magnetic, Particles } from './fx';
 import { SeriesMark } from './Poster';
@@ -24,10 +23,10 @@ const MARQUEE_STACK = [
   'Redis',
 ];
 
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.08, delayChildren: 0.2 } } };
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.1 } } };
 const item = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.65, ease: EASE } },
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
 };
 
 export default function Hero({
@@ -41,29 +40,8 @@ export default function Hero({
   onCopyEmail: () => void;
   profileId: ProfileId;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  const fine = useFinePointer();
   const { scrollTo } = useSmoothScroll();
   const [copied, setCopied] = useState(false);
-
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const imgY = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
-  const imgScale = useTransform(scrollYProgress, [0, 1], [1, 1.12]);
-  const textY = useTransform(scrollYProgress, [0, 1], ['0%', '-30%']);
-  const fade = useTransform(scrollYProgress, [0, 0.75], [1, 0]);
-  const blackout = useTransform(scrollYProgress, [0.35, 1], [0, 1]);
-
-  // pointer parallax (desktop)
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const px = useSpring(mx, { stiffness: 60, damping: 18 });
-  const py = useSpring(my, { stiffness: 60, damping: 18 });
-  const imgRotY = useTransform(px, [-1, 1], [-4, 4]);
-  const imgRotX = useTransform(py, [-1, 1], [3, -3]);
-  const imgShiftX = useTransform(px, [-1, 1], [-10, 10]);
-  const chipX = useTransform(px, [-1, 1], [18, -18]);
-  const chipY = useTransform(py, [-1, 1], [12, -12]);
-  const glowX = useTransform(px, [-1, 1], ['-6%', '6%']);
 
   const meta = [
     experience[0].period,
@@ -72,23 +50,14 @@ export default function Hero({
   ];
 
   const floating = [
-    { text: education[0].score, sub: 'B.Tech IT · SGSITS Indore', pos: 'left-[2%] top-[30%]', depth: 1 },
-    { text: experience[0].company, sub: experience[0].role, pos: 'right-[0%] top-[18%]', depth: -1 },
+    { text: education[0].score, sub: 'B.Tech IT · SGSITS Indore', pos: 'left-[2%] top-[30%]' },
+    { text: experience[0].company, sub: experience[0].role, pos: 'right-[0%] top-[18%]' },
   ];
 
   return (
-    <section
-      id="top"
-      ref={ref}
-      className="relative min-h-[100svh] overflow-hidden"
-      onPointerMove={(e) => {
-        if (!fine) return;
-        mx.set((e.clientX / window.innerWidth) * 2 - 1);
-        my.set((e.clientY / window.innerHeight) * 2 - 1);
-      }}
-    >
-      {/* atmosphere (reactive to selected Aura theme) */}
-      <motion.div aria-hidden className="absolute inset-0" style={{ x: glowX }}>
+    <section id="top" className="relative min-h-[100svh] overflow-hidden">
+      {/* Static GPU-friendly radial aura atmosphere (reactive to selected Aura theme) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
         <div
           className="absolute right-[-10%] top-[-10%] h-[90vh] w-[80vw] rounded-full lg:right-[-4%] lg:w-[60vw]"
           style={{ background: 'radial-gradient(closest-side, var(--aura-glow), transparent 72%)' }}
@@ -97,90 +66,100 @@ export default function Hero({
           className="absolute bottom-[-20%] left-[-10%] h-[70vh] w-[60vw] rounded-full"
           style={{ background: 'radial-gradient(closest-side, var(--aura-glow-2), transparent 72%)' }}
         />
-      </motion.div>
-      <Particles count={18} className="z-[1]" />
-      <div aria-hidden className="absolute inset-0 z-[1] overflow-hidden">
-        <span className="light-streak left-[40%] top-[22%] w-[50vw]" style={{ animationDelay: '1.2s' }} />
-        <span className="light-streak left-[30%] top-[64%] w-[40vw]" style={{ animationDelay: '3.6s' }} />
-        <span className="light-streak left-[55%] top-[44%] w-[30vw]" style={{ animationDelay: '5.2s' }} />
       </div>
+      <Particles className="z-[1]" />
 
-      {/* portrait */}
+      {/* Studio Portrait Stage (single crisp cutout, zero expensive filter:drop-shadow repaints) */}
       <motion.div
         className="absolute inset-x-0 top-12 z-[2] flex h-[64svh] items-end justify-center sm:h-[70svh] lg:bottom-0 lg:left-auto lg:right-[3vw] lg:top-20 lg:h-auto lg:w-[54vw] xl:right-[6vw] xl:w-[48vw]"
-        style={{ y: imgY, scale: imgScale, opacity: fade }}
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.75, ease: EASE }}
       >
-        <motion.div
-          className="relative h-full w-full lg:h-[86vh]"
-          style={{ rotateY: imgRotY, rotateX: imgRotX, x: imgShiftX, transformPerspective: 1200 }}
-          initial={{ clipPath: 'inset(100% -30% -10% -30%)', opacity: 0 }}
-          animate={{ clipPath: 'inset(-30% -30% -10% -30%)', opacity: 1 }}
-          transition={{ duration: 1.6, ease: EASE, delay: 0.1 }}
-        >
-          {/* rim light ring + giant outline watermark behind portrait */}
+        <div className="relative h-full w-full lg:h-[86vh]">
+          {/* Studio key-light beam descending from overhead */}
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-[14%] flex justify-center overflow-hidden opacity-25"
-          >
+            className="pointer-events-none absolute -top-10 left-1/2 h-[92%] w-[92%] -translate-x-1/2 opacity-30"
+            style={{
+              clipPath: 'polygon(40% 0%, 60% 0%, 96% 100%, 4% 100%)',
+              background: 'linear-gradient(180deg, var(--aura-glow) 0%, transparent 88%)',
+            }}
+          />
+
+          {/* Editorial camera viewfinder corners */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-[8%] bottom-[12%] top-[6%] hidden lg:block">
+            <span className="absolute left-0 top-0 h-5 w-5 border-l-2 border-t-2 border-white/25" />
+            <span className="absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-white/25" />
+            <span className="absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-white/25" />
+            <span className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-white/25" />
+            <span className="absolute right-3 top-2.5 flex items-center gap-1.5 font-mono text-[9px] tracking-[0.22em] text-mist/80">
+              <span className="h-1.5 w-1.5 rounded-full bg-crimson-2" />
+              ISSUE 01 · STUDIO
+            </span>
+          </div>
+
+          {/* Giant outline watermark + orbital stage rings */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[14%] flex justify-center overflow-hidden opacity-25">
             <span className="text-outline select-none font-display text-[9rem] leading-none tracking-wider sm:text-[13rem]">
               {profile.firstName}
             </span>
           </div>
-          <div aria-hidden className="absolute bottom-[8%] left-1/2 h-[78%] w-[78%] -translate-x-1/2 rounded-full border border-crimson-2/30 shadow-[0_0_110px_var(--aura-glow),inset_0_0_70px_var(--aura-glow-2)]" />
-          <img
-            src={profile.portrait.src}
-            alt=""
+          <div
             aria-hidden
-            className="pointer-events-none absolute bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-[48.5%] object-contain object-bottom opacity-20 [mask-image:linear-gradient(to_bottom,black_60%,transparent_96%)]"
-            style={{ filter: 'drop-shadow(0 0 24px var(--aura-primary))' }}
+            className="absolute bottom-[8%] left-1/2 h-[78%] w-[78%] -translate-x-1/2 rounded-full border border-crimson-2/30 shadow-[0_0_90px_var(--aura-glow)]"
           />
+          <div
+            aria-hidden
+            className="absolute bottom-[12%] left-1/2 h-[66%] w-[66%] -translate-x-1/2 rounded-full border border-dashed border-white/20"
+          />
+
+          {/* Single hardware-accelerated studio portrait */}
           <img
             src={profile.portrait.src}
             srcSet={profile.portrait.srcSet}
             sizes="(max-width: 1024px) 100vw, 54vw"
             alt={profile.portrait.alt}
-            className="relative bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain object-bottom drop-shadow-[0_30px_60px_rgba(0,0,0,0.65)] [mask-image:linear-gradient(to_bottom,black_62%,transparent_97%)]"
+            className="relative bottom-0 left-1/2 h-full w-auto max-w-none -translate-x-1/2 object-contain object-bottom [mask-image:linear-gradient(to_bottom,black_66%,transparent_97%)]"
           />
-          {/* crimson rim light on the image edge */}
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_80%_30%,rgba(255,61,90,0.16),transparent_70%)] mix-blend-screen" />
 
-          {/* draggable Gen-Z kinetic stickers */}
-          {floating.map((f, i) => (
-            <FloatChip key={f.text} {...f} index={i} mx={chipX} my={chipY} />
+          {/* Floating stat cards */}
+          {floating.map((f) => (
+            <div key={f.text} className={`glass absolute hidden rounded-xl px-4 py-2.5 md:block ${f.pos}`}>
+              <p className="font-sans text-xs font-semibold text-bone">{f.text}</p>
+              <p className="text-[11px] text-mist">{f.sub}</p>
+            </div>
           ))}
+
+          {/* Draggable Gen-Z kinetic sticker */}
           <motion.div
             drag
             dragMomentum={false}
-            whileDrag={{ scale: 1.1, rotate: 4 }}
-            whileHover={{ scale: 1.05 }}
+            whileDrag={{ scale: 1.08, rotate: 3 }}
             data-cursor="drag"
-            className="sticker-pop absolute bottom-[18%] left-[4%] z-20 hidden -rotate-3 cursor-grab select-none rounded-xl border border-white/25 bg-[#101016]/95 px-3.5 py-2 active:cursor-grabbing md:block"
+            className="sticker-pop absolute bottom-[18%] left-[4%] z-20 hidden -rotate-3 cursor-grab select-none rounded-xl border border-white/25 bg-[#101016] px-3.5 py-2 active:cursor-grabbing md:block"
           >
             <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-crimson-2">⚡ DRAG ME</p>
             <p className="text-xs font-bold text-bone">1000+ DSA · Keys &amp; Reels</p>
           </motion.div>
-        </motion.div>
+        </div>
       </motion.div>
 
-      {/* readability gradients */}
-      <div aria-hidden className="absolute inset-x-0 top-[40svh] z-[3] h-[36svh] bg-gradient-to-b from-transparent via-ink/70 to-ink lg:hidden" />
-      <div aria-hidden className="absolute inset-0 z-[3] hidden bg-[linear-gradient(90deg,var(--color-ink)_0%,rgba(7,7,10,0.7)_32%,transparent_58%)] lg:block" />
-      <div aria-hidden className="absolute inset-x-0 bottom-0 z-[3] h-48 bg-gradient-to-t from-ink to-transparent" />
+      {/* Readability gradients */}
+      <div aria-hidden className="absolute inset-x-0 top-[40svh] z-[3] h-[36svh] bg-gradient-to-b from-transparent via-ink/75 to-ink lg:hidden" />
+      <div aria-hidden className="absolute inset-0 z-[3] hidden bg-[linear-gradient(90deg,var(--color-ink)_0%,rgba(7,7,10,0.72)_34%,transparent_58%)] lg:block" />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 z-[3] h-44 bg-gradient-to-t from-ink to-transparent" />
 
-      {/* copy */}
+      {/* Copy */}
       <motion.div
         className="gutter relative z-[4] flex min-h-[100svh] flex-col justify-end pb-20 pt-[54svh] sm:pb-24 lg:max-w-[52vw] lg:justify-center lg:pb-12 lg:pt-24"
-        style={{ y: textY, opacity: fade }}
         variants={container}
         initial="hidden"
         animate="show"
       >
         <motion.div variants={item} className="mb-4 flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[11px] font-medium text-bone">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1 text-[11px] font-medium text-bone">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
             {experience[0].role} · {experience[0].company}
           </span>
         </motion.div>
@@ -188,7 +167,7 @@ export default function Hero({
           <SeriesMark />
         </motion.div>
         <motion.h1 variants={item} className="font-display leading-[0.82] tracking-[0.02em] text-bone" style={{ fontSize: 'clamp(4rem, 12vw, 11rem)' }}>
-          <span className="shimmer-text">{profile.firstName}</span>
+          {profile.firstName}
         </motion.h1>
         <motion.p variants={item} className="mt-1 font-sans text-sm font-bold tracking-[0.62em] text-crimson-2 sm:text-base">
           {profile.seriesTag}
@@ -248,7 +227,7 @@ export default function Hero({
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1800);
             }}
-            className="flex min-h-12 items-center gap-2 rounded-md border border-white/20 bg-black/40 px-4 text-xs font-medium text-mist transition hover:border-bone hover:text-bone"
+            className="flex min-h-12 items-center gap-2 rounded-md border border-white/20 bg-black/50 px-4 text-xs font-medium text-mist transition hover:border-bone hover:text-bone"
           >
             <span className="font-mono text-crimson-2">{copied ? '✓' : '✉'}</span>
             <span>{copied ? 'Copied!' : profile.email}</span>
@@ -264,8 +243,8 @@ export default function Hero({
         </motion.div>
       </motion.div>
 
-      {/* Infinite GPU tech-stack marquee */}
-      <div className="marquee-wrap pointer-events-auto absolute inset-x-0 bottom-3 z-[4] overflow-hidden border-y border-white/[0.06] bg-black/35 py-2">
+      {/* GPU tech-stack marquee */}
+      <div className="marquee-wrap pointer-events-auto absolute inset-x-0 bottom-3 z-[4] overflow-hidden border-y border-white/[0.06] bg-black/40 py-2">
         <div className="marquee-track">
           {[...MARQUEE_STACK, ...MARQUEE_STACK].map((tech, idx) => (
             <span key={`${tech}-${idx}`} className="flex items-center gap-4 px-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-mist/85">
@@ -275,29 +254,6 @@ export default function Hero({
           ))}
         </div>
       </div>
-
-      <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[5] bg-ink" style={{ opacity: blackout }} />
     </section>
-  );
-}
-
-type MV = ReturnType<typeof useTransform<number, number>>;
-
-function FloatChip({ text, sub, pos, depth, index, mx, my }: { text: string; sub: string; pos: string; depth: number; index: number; mx: MV; my: MV }) {
-  const x = useTransform(mx, (n: number) => n * depth);
-  const y = useTransform(my, (n: number) => n * depth);
-  return (
-    <motion.div
-      className={`glass absolute hidden rounded-xl px-4 py-2.5 md:block ${pos}`}
-      style={{ x, y }}
-      initial={{ opacity: 0, filter: 'blur(6px)' }}
-      animate={{ opacity: 1, filter: 'blur(0px)' }}
-      transition={{ duration: 0.9, delay: 1.2 + index * 0.18, ease: EASE }}
-    >
-      <motion.div animate={{ y: [0, -6, 0] }} transition={{ duration: 5 + index, repeat: Infinity, ease: 'easeInOut' }}>
-        <p className="text-sm font-semibold text-bone">{text}</p>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{sub}</p>
-      </motion.div>
-    </motion.div>
   );
 }

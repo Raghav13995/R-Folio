@@ -82,8 +82,8 @@ export default function Navbar({
       transition={{ duration: 0.45, ease: EASE }}
     >
       <div
-        className={`gutter flex h-16 items-center justify-between gap-6 transition-[background,backdrop-filter] duration-500 md:h-[72px] ${
-          solid || mobileNav ? 'bg-ink/80 backdrop-blur-xl' : 'bg-gradient-to-b from-black/80 to-transparent'
+        className={`gutter flex h-16 items-center justify-between gap-6 transition-colors duration-300 md:h-[72px] ${
+          solid || mobileNav ? 'bg-ink/95 border-b border-white/[0.08]' : 'bg-gradient-to-b from-black/80 to-transparent'
         }`}
       >
         <div className="flex items-center gap-8 lg:gap-10">

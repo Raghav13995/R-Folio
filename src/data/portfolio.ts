@@ -67,6 +67,55 @@ export const experience = [
   },
 ];
 
+export type CareerStep = {
+  id: string;
+  date: string;
+  role: string;
+  badge: string;
+  accent: string;
+  points: string[];
+  tags: string[];
+};
+
+export const impetusJourney: CareerStep[] = [
+  {
+    id: 'poc',
+    date: 'October 2026 – Present',
+    role: 'Agentic AI POC',
+    badge: 'Internal POC',
+    accent: '#a855f7',
+    points: [
+      'Exploring and implementing Agentic AI technologies.',
+      'Working on an internal proof of concept.',
+    ],
+    tags: ['Agentic AI', 'LLM Workflows', 'Internal POC'],
+  },
+  {
+    id: 'ase',
+    date: 'August 2026',
+    role: 'Associate Software Engineer',
+    badge: 'Full-Time',
+    accent: '#ff3d5a',
+    points: [
+      'Transitioned to full-time employment at Impetus Technologies.',
+      'Continued technical ramp-up and enterprise engineering learning.',
+    ],
+    tags: ['Full-Time', 'Backend Engineering', 'Java & Cloud'],
+  },
+  {
+    id: 'trainee',
+    date: 'January 2026',
+    role: 'Project Trainee / Trainee Engineer',
+    badge: 'Training',
+    accent: '#38bdf8',
+    points: [
+      'Completed internal technical learning programs.',
+      'Software engineering training, technical ramp-up, and self-learning.',
+    ],
+    tags: ['Engineering Training', 'Technical Ramp-Up', 'Foundations'],
+  },
+];
+
 export type Metric = { value: string; label: string };
 export type ArchStep = { layer: string; title: string; detail: string };
 

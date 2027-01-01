@@ -159,7 +159,7 @@ function Series() {
                 <ContinueWatching order={order} />
                 <DevTerminal onCycleAura={cycleAura} />
                 {order.map((id) => (
-                  <Scene key={id} id={id} className={id === 'originals' ? '!py-0 sm:!py-0' : ''}>
+                  <Scene key={id} id={id}>
                     {sections[id]}
                   </Scene>
                 ))}

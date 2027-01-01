@@ -47,17 +47,35 @@ export default function About() {
           viewport={{ once: true, margin: '-10% 0px' }}
           transition={{ duration: 0.85, ease: EASE }}
         >
-          <Tilt max={5} className="rounded-2xl">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-white/10">
+          <Tilt max={6} className="group rounded-2xl">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-white/15">
               <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_30%,#5a0b1b,#14060a_60%,#07070a)]" />
-              <div className="absolute inset-0 opacity-50 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.03)_0px,rgba(255,255,255,0.03)_1px,transparent_1px,transparent_28px)]" />
+              <div className="absolute inset-0 opacity-45 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.03)_0px,rgba(255,255,255,0.03)_1px,transparent_1px,transparent_28px)]" />
+              {/* Editorial overhead spotlight & orbital frame */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 h-3/4 opacity-45"
+                style={{
+                  clipPath: 'polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%)',
+                  background: 'linear-gradient(180deg, rgba(255,61,90,0.35) 0%, transparent 90%)',
+                }}
+              />
+              <div aria-hidden className="pointer-events-none absolute inset-4 rounded-xl border border-white/10" />
+              <span aria-hidden className="pointer-events-none absolute left-6 top-44 origin-top-left -rotate-90 font-mono text-[9px] uppercase tracking-[0.28em] text-mist/75">
+                EDITORIAL · EDITION 2026
+              </span>
               <img
                 src={profile.portrait.src}
                 srcSet={profile.portrait.srcSet}
                 sizes="(max-width: 1024px) 90vw, 40vw"
                 alt={profile.portrait.alt}
                 loading="lazy"
-                className="absolute bottom-0 left-1/2 h-[92%] w-auto max-w-none -translate-x-1/2 object-contain object-bottom"
+                className="absolute bottom-0 left-1/2 h-[92%] w-auto max-w-none -translate-x-1/2 object-contain object-bottom transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              {/* Glossy cover light sweep on hover */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-1000 group-hover:translate-x-full"
               />
               <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/90 to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between">

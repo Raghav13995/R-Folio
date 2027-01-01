@@ -51,7 +51,7 @@ export default function Originals({ onOpen }: { onOpen: (p: Project) => void }) 
         }
       />
 
-      <div className="gutter grid gap-5 lg:grid-cols-2">
+      <div className="gutter grid gap-6 lg:grid-cols-2 lg:gap-7">
         {filtered.map((p, i) => (
           <ProjectCard key={p.id} project={p} index={i} featured={i === 0} onOpen={() => onOpen(p)} />
         ))}

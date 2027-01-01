@@ -90,27 +90,27 @@ export default function DevTerminal({ onCycleAura }: { onCycleAura: () => void }
   return (
     <motion.section
       aria-label="Interactive developer terminal"
-      className="gutter py-6"
+      className="gutter py-12 sm:py-16"
       initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.5, ease: EASE }}
     >
       <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#0a0a0f] shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
-            <span className="ml-2 font-mono text-[11px] font-semibold text-bone">RAGHAV@PORTFOLIO:~</span>
+            <span className="ml-2 font-mono text-xs font-semibold text-bone">RAGHAV@PORTFOLIO:~</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {QUICK_CMDS.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => runCommand(c)}
-                className="rounded-md border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] font-semibold text-bone transition hover:border-crimson-2 hover:text-crimson-2"
+                className="rounded-md border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[10px] font-semibold text-bone transition hover:border-crimson-2 hover:text-crimson-2"
               >
                 {c}
               </button>
@@ -118,9 +118,9 @@ export default function DevTerminal({ onCycleAura }: { onCycleAura: () => void }
           </div>
         </div>
 
-        <div className="space-y-2 px-4 py-3.5 font-mono text-xs">
+        <div className="space-y-3 px-5 py-5 font-mono text-xs sm:text-[13px]">
           {history.map((l, idx) => (
-            <div key={idx} className="space-y-0.5 leading-relaxed">
+            <div key={idx} className="space-y-1 leading-relaxed">
               {l.cmd && (
                 <p className="text-mist">
                   <span className="text-crimson-2">RAGHAV@PORTFOLIO:~$</span> <span className="text-bone">{l.cmd}</span>
@@ -133,7 +133,7 @@ export default function DevTerminal({ onCycleAura }: { onCycleAura: () => void }
               ))}
             </div>
           ))}
-          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-white/10 pt-2">
+          <form onSubmit={onSubmit} className="flex items-center gap-2.5 border-t border-white/10 pt-3.5">
             <label htmlFor="dev-terminal-input" className="shrink-0 text-crimson-2">
               RAGHAV@PORTFOLIO:~$
             </label>
@@ -143,7 +143,7 @@ export default function DevTerminal({ onCycleAura }: { onCycleAura: () => void }
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="type help, about, projects, skills, experience, contact, github, vibe, or clear..."
-              className="w-full bg-transparent text-xs text-bone placeholder:text-smoke/70 focus:outline-none"
+              className="w-full bg-transparent text-xs text-bone placeholder:text-smoke/70 focus:outline-none sm:text-[13px]"
             />
           </form>
         </div>

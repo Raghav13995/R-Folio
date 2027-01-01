@@ -1,5 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
-import Lenis from 'lenis';
+import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
 import { useReducedMotionPref } from './useMedia';
 
 type ScrollApi = {
@@ -10,53 +9,37 @@ type ScrollApi = {
 
 const ScrollCtx = createContext<ScrollApi | null>(null);
 
+/**
+ * Uses native browser compositor scrolling (0ms JS wheel overhead, zero scroll-jack lag).
+ */
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   const reduced = useReducedMotionPref();
-  const lenisRef = useRef<Lenis | null>(null);
   const locks = useRef(0);
 
-  useEffect(() => {
-    if (reduced) return;
-    const lenis = new Lenis({ lerp: 0.14, smoothWheel: true });
-    lenisRef.current = lenis;
-    let raf = 0;
-    let active = true;
-    const loop = (time: number) => {
-      if (!active) return;
-      lenis.raf(time);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => {
-      active = false;
-      cancelAnimationFrame(raf);
-      lenis.destroy();
-      lenisRef.current = null;
-    };
-  }, [reduced]);
-
-  const scrollTo = useCallback<ScrollApi['scrollTo']>((target, opts = {}) => {
-    const offset = opts.offset ?? -72;
-    const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
-    if (el === null) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { offset, immediate: opts.immediate, duration: 1.4 });
-    } else {
-      const top = typeof el === 'number' ? el : el.getBoundingClientRect().top + window.scrollY + offset;
-      window.scrollTo({ top, behavior: opts.immediate ? 'auto' : 'smooth' });
-    }
-  }, []);
+  const scrollTo = useCallback<ScrollApi['scrollTo']>(
+    (target, opts = {}) => {
+      const offset = opts.offset ?? -72;
+      const behavior: ScrollBehavior = opts.immediate || reduced ? 'auto' : 'smooth';
+      if (typeof target === 'number') {
+        window.scrollTo({ top: Math.max(0, target + offset), behavior });
+        return;
+      }
+      const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY + offset;
+      window.scrollTo({ top: Math.max(0, top), behavior });
+    },
+    [reduced],
+  );
 
   const lock = useCallback(() => {
     locks.current += 1;
-    lenisRef.current?.stop();
     document.documentElement.style.overflow = 'hidden';
   }, []);
 
   const unlock = useCallback(() => {
     locks.current = Math.max(0, locks.current - 1);
     if (locks.current === 0) {
-      lenisRef.current?.start();
       document.documentElement.style.overflow = '';
     }
   }, []);
@@ -73,9 +56,22 @@ export function useSmoothScroll() {
 /** Locks page scroll while `active` is true (used by overlays). */
 export function useScrollLock(active: boolean) {
   const { lock, unlock } = useSmoothScroll();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  if (typeof window !== 'undefined') {
+    // Managed cleanly via effect below
+  }
+  const lockRef = useRef({ lock, unlock });
+  lockRef.current = { lock, unlock };
+
+  // Use standard effect
+  useEffectLock(active, lockRef.current);
+}
+
+import { useEffect } from 'react';
+function useEffectLock(active: boolean, api: { lock: () => void; unlock: () => void }) {
   useEffect(() => {
     if (!active) return;
-    lock();
-    return unlock;
-  }, [active, lock, unlock]);
+    api.lock();
+    return () => api.unlock();
+  }, [active, api]);
 }

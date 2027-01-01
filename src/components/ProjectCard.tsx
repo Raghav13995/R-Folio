@@ -44,8 +44,8 @@ export default function ProjectCard({
             }
           }}
           aria-label={`Open ${project.title}`}
-          className={`spotlight-card focus-ring relative overflow-hidden rounded-2xl border border-white/10 bg-ink-2 transition duration-500 group-hover:border-white/25 group-hover:shadow-[0_32px_70px_-20px_rgba(0,0,0,0.85)] ${
-            featured ? 'min-h-[420px] sm:min-h-[450px]' : 'min-h-[390px] sm:min-h-[420px]'
+          className={`spotlight-card focus-ring relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-ink-2 transition duration-500 group-hover:border-white/25 group-hover:shadow-[0_32px_70px_-20px_rgba(0,0,0,0.85)] ${
+            featured ? 'min-h-[440px] sm:min-h-[470px]' : 'min-h-[400px] sm:min-h-[430px]'
           }`}
         >
           <motion.div layoutId={`art-${project.id}`} className="absolute inset-0 overflow-hidden rounded-2xl">
@@ -53,7 +53,7 @@ export default function ProjectCard({
           </motion.div>
 
           {/* Top bar */}
-          <div className="relative z-10 flex items-center justify-between px-5 pt-5 sm:px-7 sm:pt-7">
+          <div className="relative z-10 flex items-center justify-between px-6 pt-6 sm:px-8 sm:pt-7">
             <div className="flex items-center gap-2">
               <span className="font-display text-xl leading-none text-crimson-2">R</span>
               <span className="text-[10px] font-bold tracking-[0.34em] text-bone/85">
@@ -66,7 +66,7 @@ export default function ProjectCard({
           </div>
 
           {/* Bottom content */}
-          <div className={`relative z-10 flex flex-col justify-end p-5 sm:p-7 ${featured ? 'pt-44 sm:pt-48 lg:max-w-[60%] lg:pt-32' : 'pt-44 sm:pt-48'}`}>
+          <div className={`relative z-10 mt-20 flex flex-col justify-end p-6 sm:mt-24 sm:p-8 ${featured ? 'lg:max-w-[65%]' : ''}`}>
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-mist">{project.genre}</p>
             <motion.h3
               layoutId={`title-${project.id}`}

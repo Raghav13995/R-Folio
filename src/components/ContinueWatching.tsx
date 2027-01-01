@@ -61,7 +61,7 @@ export default function ContinueWatching({ order }: { order: SectionId[] }) {
                       {meta.meta}
                     </span>
                   </div>
-                  <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/40 text-xs text-bone backdrop-blur transition duration-500 group-hover:scale-110 group-hover:border-bone group-hover:bg-bone group-hover:text-ink">
+                  <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/65 text-xs text-bone transition duration-300 group-hover:scale-110 group-hover:border-bone group-hover:bg-bone group-hover:text-ink">
                     ▶
                   </span>
                 </div>
