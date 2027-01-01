@@ -19,7 +19,7 @@ export default function ResumeModal({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[140] flex flex-col bg-black/90 backdrop-blur-md"
+      className="fixed inset-0 z-[140] flex flex-col bg-black/92"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

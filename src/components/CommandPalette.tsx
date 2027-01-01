@@ -138,7 +138,7 @@ export default function CommandPalette({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[160] flex items-start justify-center bg-black/75 px-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[160] flex items-start justify-center bg-black/80 px-4 pt-[12vh]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

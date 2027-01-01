@@ -11,10 +11,10 @@ export const profile = {
   firstName: 'RAGHAV',
   seriesTag: 'THE SERIES',
   originalLabel: 'AN AGRAWAL ORIGINAL',
-  role: 'Associate Software Engineer at Impetus Technologies',
+  role: 'Associate Software Engineer',
   tagline: ['Software Engineer', 'Full-Stack Developer', 'AI Enthusiast'],
   heroSummary:
-    'Associate Software Engineer at Impetus Technologies building scalable full-stack platforms, cloud & data pipelines, and Agentic AI systems.',
+    'Building scalable full-stack platforms, cloud & data pipelines, and Agentic AI systems.',
   intro:
     'I am a software engineer passionate about building scalable applications, solving complex problems, and exploring emerging technologies. My interests include backend engineering, full-stack development, cloud technologies, data engineering, and Agentic AI. I enjoy transforming real-world problems into practical software solutions through clean architecture and modern technologies.',
   location: 'Indore, India',

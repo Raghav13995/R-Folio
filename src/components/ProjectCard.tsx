@@ -44,7 +44,7 @@ export default function ProjectCard({
             }
           }}
           aria-label={`Open ${project.title}`}
-          className={`spotlight-card focus-ring relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-ink-2 transition duration-500 group-hover:border-white/25 group-hover:shadow-[0_32px_70px_-20px_rgba(0,0,0,0.85)] ${
+          className={`dark-surface spotlight-card focus-ring relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-ink-2 transition duration-500 group-hover:border-white/25 group-hover:shadow-[0_32px_70px_-20px_rgba(0,0,0,0.85)] ${
             featured ? 'min-h-[440px] sm:min-h-[470px]' : 'min-h-[400px] sm:min-h-[430px]'
           }`}
         >

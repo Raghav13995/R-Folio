@@ -41,12 +41,12 @@ export default function FinalCTA({ onReplay }: { onReplay: () => void }) {
   const [topic, setTopic] = useState<(typeof PITCH_TOPICS)[number]>(PITCH_TOPICS[0]);
   const [note, setNote] = useState('');
 
-  // Signature Netflix "TO BE CONTINUED…" scroll-tightening letterSpacing + fade-in animation
+  // Pure-GPU scroll scale tightening + fade-in animation (no text-reflow jank)
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ['start end', 'start 0.2'],
   });
-  const spacing = useTransform(scrollYProgress, [0, 1], ['0.36em', '0.02em']);
+  const scale = useTransform(scrollYProgress, [0, 1], [1.14, 1]);
   const opacity = useTransform(scrollYProgress, [0.1, 0.9], [0, 1]);
 
   const copyEmail = async () => {
@@ -98,7 +98,7 @@ export default function FinalCTA({ onReplay }: { onReplay: () => void }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45, ease: EASE }}
-          className="mb-7 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-white/15 bg-[#0c0c12] px-4 py-1.5 text-xs"
+          className="mb-7 inline-flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-white/15 bg-ink-2 px-4 py-1.5 text-xs"
         >
           <span className="inline-flex items-center gap-2 font-medium text-bone">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
@@ -121,10 +121,10 @@ export default function FinalCTA({ onReplay }: { onReplay: () => void }) {
         </motion.p>
 
         <motion.h2
-          className="relative whitespace-nowrap font-display leading-[0.85] text-bone"
+          className="relative whitespace-nowrap font-display leading-[0.85] tracking-[0.02em] text-bone"
           style={{
             fontSize: 'clamp(2.25rem, 10.5vw, 11.2rem)',
-            letterSpacing: spacing,
+            scale,
             opacity,
           }}
         >
@@ -152,7 +152,7 @@ export default function FinalCTA({ onReplay }: { onReplay: () => void }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.65, ease: EASE, delay: 0.22 }}
-          className="relative mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-[#0c0c12] p-4 text-left sm:p-6"
+          className="relative mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-ink-2 p-4 text-left sm:p-6"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
             <button
@@ -189,7 +189,7 @@ export default function FinalCTA({ onReplay }: { onReplay: () => void }) {
                   onClick={() => setTopic(t)}
                   className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                     active
-                      ? 'border-white bg-white text-ink'
+                      ? 'border-bone bg-bone text-ink'
                       : 'border-white/12 bg-white/[0.03] text-silver hover:border-white/30 hover:text-bone'
                   }`}
                 >

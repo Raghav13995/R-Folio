@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { education, experience, profile } from '../data/portfolio';
+import { useSoundtrack } from '../hooks/soundtrack';
 import { EASE, SectionHeading, Tilt } from './fx';
 
 const KEYS = [
@@ -48,7 +49,7 @@ export default function About() {
           transition={{ duration: 0.85, ease: EASE }}
         >
           <Tilt max={6} className="group rounded-2xl">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-white/15">
+            <div className="dark-surface relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-white/15">
               <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_30%,#1b1b24,#0d0d12_60%,#07070a)]" />
               <div className="absolute inset-0 opacity-45 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.03)_0px,rgba(255,255,255,0.03)_1px,transparent_1px,transparent_28px)]" />
               {/* Editorial overhead silver studio spotlight */}
@@ -153,11 +154,93 @@ export default function About() {
   );
 }
 
-/** Playable Web Audio mini-keyboard + video editing / content creator card. */
+type TuneStep = { note: string; delay: number };
+type Tune = { id: string; label: string; featured?: boolean; steps: TuneStep[] };
+
+const TUNES: Tune[] = [
+  {
+    id: 'motif',
+    label: 'Play Motif',
+    featured: true,
+    steps: [
+      { note: 'C4', delay: 0 },
+      { note: 'E4', delay: 170 },
+      { note: 'G4', delay: 340 },
+      { note: 'B4', delay: 510 },
+      { note: 'C5', delay: 680 },
+    ],
+  },
+  {
+    id: 'maj7',
+    label: 'Maj7 Chord',
+    steps: [
+      { note: 'C4', delay: 0 },
+      { note: 'E4', delay: 45 },
+      { note: 'G4', delay: 90 },
+      { note: 'B4', delay: 135 },
+    ],
+  },
+  {
+    id: 'interstellar',
+    label: 'Interstellar',
+    steps: [
+      { note: 'A4', delay: 0 },
+      { note: 'E4', delay: 220 },
+      { note: 'A4', delay: 440 },
+      { note: 'E4', delay: 660 },
+      { note: 'B4', delay: 880 },
+      { note: 'E4', delay: 1100 },
+      { note: 'C5', delay: 1320 },
+      { note: 'B4', delay: 1540 },
+      { note: 'A4', delay: 1760 },
+    ],
+  },
+  {
+    id: 'lofi',
+    label: 'Lo-Fi Chill',
+    steps: [
+      { note: 'D4', delay: 0 },
+      { note: 'F4', delay: 210 },
+      { note: 'A4', delay: 420 },
+      { note: 'C5', delay: 630 },
+      { note: 'G4', delay: 900 },
+      { note: 'B4', delay: 1110 },
+      { note: 'A4', delay: 1320 },
+      { note: 'E4', delay: 1560 },
+    ],
+  },
+  {
+    id: 'ode',
+    label: 'Ode to Joy',
+    steps: [
+      { note: 'E4', delay: 0 },
+      { note: 'E4', delay: 220 },
+      { note: 'F4', delay: 440 },
+      { note: 'G4', delay: 660 },
+      { note: 'G4', delay: 880 },
+      { note: 'F4', delay: 1100 },
+      { note: 'E4', delay: 1320 },
+      { note: 'D4', delay: 1540 },
+      { note: 'C4', delay: 1760 },
+      { note: 'C4', delay: 1980 },
+      { note: 'D4', delay: 2200 },
+      { note: 'E4', delay: 2420 },
+      { note: 'E4', delay: 2640 },
+      { note: 'D4', delay: 2920 },
+      { note: 'D4', delay: 3140 },
+    ],
+  },
+];
+
+const FREQ_BY_NOTE = Object.fromEntries(KEYS.map((k) => [k.note, k.freq])) as Record<string, number>;
+
+/** Playable Web Audio mini-keyboard + video editing / content creator card (always dark studio look). */
 function OffScriptStudio() {
   const ctxRef = useRef<AudioContext | null>(null);
   const timersRef = useRef<number[]>([]);
   const [activeNote, setActiveNote] = useState<string | null>(null);
+  const [playingTune, setPlayingTune] = useState<string | null>(null);
+  const soundtrack = useSoundtrack();
 
   useEffect(() => {
     return () => {
@@ -166,7 +249,8 @@ function OffScriptStudio() {
     };
   }, []);
 
-  const playNote = useCallback((note: string, freq: number) => {
+  const playNote = useCallback((note: string, freq: number, fromPreset = false) => {
+    if (!fromPreset) soundtrack.duck(850);
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     if (!ctxRef.current) ctxRef.current = new AudioCtx();
@@ -205,74 +289,71 @@ function OffScriptStudio() {
     setActiveNote(note);
     const t = window.setTimeout(() => setActiveNote((cur) => (cur === note ? null : cur)), 240);
     timersRef.current.push(t);
-  }, []);
+  }, [soundtrack]);
 
-  const playMotif = () => {
-    const sequence = [
-      { note: 'C4', freq: 261.63, delay: 0 },
-      { note: 'E4', freq: 329.63, delay: 170 },
-      { note: 'G4', freq: 392.0, delay: 340 },
-      { note: 'B4', freq: 493.88, delay: 510 },
-      { note: 'C5', freq: 523.25, delay: 680 },
-    ];
-    sequence.forEach((s) => {
-      const t = window.setTimeout(() => playNote(s.note, s.freq), s.delay);
+  const playTune = (tune: Tune) => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    setPlayingTune(tune.id);
+
+    const lastDelay = tune.steps[tune.steps.length - 1]?.delay ?? 0;
+    soundtrack.duck(lastDelay + 650);
+
+    tune.steps.forEach((s) => {
+      const freq = FREQ_BY_NOTE[s.note];
+      if (!freq) return;
+      const t = window.setTimeout(() => playNote(s.note, freq, true), s.delay);
       timersRef.current.push(t);
     });
-  };
 
-  const playChord = () => {
-    [
-      { note: 'C4', freq: 261.63, delay: 0 },
-      { note: 'E4', freq: 329.63, delay: 45 },
-      { note: 'G4', freq: 392.0, delay: 90 },
-      { note: 'B4', freq: 493.88, delay: 135 },
-    ].forEach((s) => {
-      const t = window.setTimeout(() => playNote(s.note, s.freq), s.delay);
-      timersRef.current.push(t);
-    });
+    const endTimer = window.setTimeout(() => setPlayingTune((cur) => (cur === tune.id ? null : cur)), lastDelay + 320);
+    timersRef.current.push(endTimer);
   };
 
   return (
-    <div className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-ink-2 p-5">
+    <div className="dark-surface mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#0e0e13] p-5 text-[#f4f1ec] shadow-[0_20px_50px_rgba(0,0,0,0.28)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-crimson-2">OFF-SCRIPT · SOUNDSTAGE &amp; REELS</p>
-          <p className="mt-1 text-sm font-semibold text-bone">Keyboard Player · Video Editing · Content Creation</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#ff3d5a]">OFF-SCRIPT · SOUNDSTAGE &amp; REELS</p>
+          <p className="mt-1 text-sm font-semibold text-[#f4f1ec]">Keyboard Player · Video Editing · Content Creation</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={playMotif}
-            data-cursor="play"
-            className="rounded-full border border-crimson-2/50 bg-crimson/15 px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-bone transition hover:bg-crimson hover:text-white"
+        {profile.links.instagram && (
+          <a
+            href={profile.links.instagram}
+            target="_blank"
+            rel="noreferrer"
+            data-cursor="link"
+            className="rounded-full border border-white/15 px-3.5 py-1.5 text-[11px] font-semibold text-[#a7a6ad] transition hover:border-white hover:text-[#f4f1ec]"
           >
-            ♪ Play Motif
-          </button>
-          <button
-            type="button"
-            onClick={playChord}
-            data-cursor="play"
-            className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-bone transition hover:border-crimson-2/50 hover:text-crimson-2"
-          >
-            ♪ Maj7 Chord
-          </button>
-          {profile.links.instagram && (
-            <a
-              href={profile.links.instagram}
-              target="_blank"
-              rel="noreferrer"
-              data-cursor="link"
-              className="rounded-full border border-white/15 px-3.5 py-1.5 text-[11px] font-semibold text-mist transition hover:border-bone hover:text-bone"
+            @raghav.agrawal.25 ↗
+          </a>
+        )}
+      </div>
+
+      {/* Built-in Preset Tunes Strip */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-2">
+        {TUNES.map((tune) => {
+          const isPlaying = playingTune === tune.id;
+          return (
+            <button
+              key={tune.id}
+              type="button"
+              onClick={() => playTune(tune)}
+              data-cursor="play"
+              className={`rounded-full border px-3.5 py-1.5 text-[11px] font-semibold tracking-wide transition ${
+                isPlaying || tune.featured
+                  ? 'border-[#ff3d5a]/60 bg-[#e5132b]/20 text-[#f4f1ec] hover:bg-[#e5132b] hover:text-white'
+                  : 'border-white/15 bg-white/[0.04] text-[#f4f1ec] hover:border-[#ff3d5a]/50 hover:text-[#ff3d5a]'
+              }`}
             >
-              @raghav.agrawal.25 ↗
-            </a>
-          )}
-        </div>
+              {isPlaying ? `▶ Playing ${tune.label}` : `♪ ${tune.label}`}
+            </button>
+          );
+        })}
       </div>
 
       {/* Interactive 1-octave keyboard */}
-      <div className="relative mt-4 h-24 select-none overflow-hidden rounded-xl border border-white/10 bg-black/70 p-1.5">
+      <div className="relative mt-4 h-24 select-none overflow-hidden rounded-xl border border-white/10 bg-[#07070a] p-1.5">
         <div className="relative flex h-full gap-1">
           {WHITE_KEYS.map((k) => {
             const active = activeNote === k.note;
@@ -283,7 +364,7 @@ function OffScriptStudio() {
                 aria-label={`Play note ${k.note}`}
                 onPointerDown={() => playNote(k.note, k.freq)}
                 className={`relative flex flex-1 items-end justify-center rounded-b-md pb-1.5 text-[9px] font-bold transition-colors ${
-                  active ? 'bg-crimson-2 text-white shadow-[0_0_20px_rgba(255,61,90,0.6)]' : 'bg-[#eae6df] text-ink/60 hover:bg-white'
+                  active ? 'bg-[#ff3d5a] text-white shadow-[0_0_20px_rgba(255,61,90,0.6)]' : 'bg-[#eae6df] text-[#07070a]/70 hover:bg-white'
                 }`}
               >
                 {k.note.replace('4', '').replace('5', '')}

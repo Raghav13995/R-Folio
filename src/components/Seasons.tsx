@@ -278,8 +278,8 @@ export default function Seasons() {
                     className="absolute -left-6 flex h-4 w-4 items-center justify-center rounded-full border transition duration-300 sm:-left-9"
                     style={{
                       top: idx === 0 ? '0.6rem' : '2.35rem',
-                      borderColor: isActive ? m.accent : 'rgba(255,255,255,0.22)',
-                      backgroundColor: '#07070b',
+                      borderColor: isActive ? m.accent : 'var(--color-smoke)',
+                      backgroundColor: 'var(--color-ink)',
                       boxShadow: isActive ? `0 0 0 4px ${m.accent}26` : 'none',
                     }}
                   >
@@ -288,7 +288,7 @@ export default function Seasons() {
                         m.isCurrent ? 'animate-pulse' : ''
                       }`}
                       style={{
-                        backgroundColor: isActive ? m.accent : 'rgba(255,255,255,0.35)',
+                        backgroundColor: isActive ? m.accent : 'var(--color-smoke)',
                       }}
                     />
                   </span>
@@ -297,15 +297,15 @@ export default function Seasons() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
                       className="font-mono text-xs font-bold uppercase tracking-[0.22em] transition"
-                      style={{ color: isActive ? m.accent : '#96919c' }}
+                      style={{ color: isActive ? m.accent : 'var(--color-smoke)' }}
                     >
                       {m.index} · {m.date}
                     </span>
                     <span
                       className="rounded-full border px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider transition"
                       style={{
-                        borderColor: isActive ? `${m.accent}66` : 'rgba(255,255,255,0.14)',
-                        color: isActive ? '#f5f2f3' : '#a1a1aa',
+                        borderColor: isActive ? `${m.accent}66` : 'var(--color-smoke)',
+                        color: isActive ? 'var(--color-bone)' : 'var(--color-mist)',
                         backgroundColor: isActive ? `${m.accent}18` : 'transparent',
                       }}
                     >

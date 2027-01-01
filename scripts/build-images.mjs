@@ -134,6 +134,55 @@ for (const w of [1100, 720, 420]) {
   await sharp(cutout).resize({ width: w }).webp({ quality: 90, alphaQuality: 95 }).toFile(`${OUT}/portrait-${w}.webp`);
 }
 
+// Build warm cream zine-sticker silhouette outline for the collage opening frame
+const { data: baseRgba, info: cInfo } = await sharp(cutout)
+  .resize({ width: 720 })
+  .ensureAlpha()
+  .raw()
+  .toBuffer({ resolveWithObject: true });
+const sw = cInfo.width;
+const sh = cInfo.height;
+const rad = 8;
+const mask = new Uint8Array(sw * sh);
+for (let i = 0; i < sw * sh; i++) {
+  if (baseRgba[i * 4 + 3] > 110) mask[i] = 1;
+}
+// Horizontal dilation pass then vertical pass for crisp circular paper border
+const hDil = new Uint8Array(sw * sh);
+for (let y = 0; y < sh; y++) {
+  const row = y * sw;
+  for (let x = 0; x < sw; x++) {
+    if (!mask[row + x]) continue;
+    const x0 = Math.max(0, x - rad);
+    const x1 = Math.min(sw - 1, x + rad);
+    for (let nx = x0; nx <= x1; nx++) hDil[row + nx] = 1;
+  }
+}
+const stickerRgba = Buffer.alloc(sw * sh * 4);
+for (let y = 0; y < sh; y++) {
+  const y0 = Math.max(0, y - rad);
+  const y1 = Math.min(sh - 1, y + rad);
+  for (let x = 0; x < sw; x++) {
+    let hit = false;
+    for (let ny = y0; ny <= y1; ny++) {
+      if (hDil[ny * sw + x]) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      const idx = (y * sw + x) * 4;
+      stickerRgba[idx] = 236;
+      stickerRgba[idx + 1] = 228;
+      stickerRgba[idx + 2] = 213;
+      stickerRgba[idx + 3] = 255;
+    }
+  }
+}
+await sharp(stickerRgba, { raw: { width: sw, height: sh, channels: 4 } })
+  .webp({ quality: 90, alphaQuality: 95 })
+  .toFile(`${OUT}/portrait-sticker-720.webp`);
+
 // Clean social share banner (1200x630) using the neutral studio aesthetic
 const portrait = await sharp(cutout).resize({ height: 550 }).png().toBuffer();
 await sharp({ create: { width: 1200, height: 630, channels: 4, background: '#07070a' } })

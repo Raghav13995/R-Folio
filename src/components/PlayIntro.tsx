@@ -86,8 +86,8 @@ export default function PlayIntro({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-[130] overflow-hidden bg-black"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, filter: 'blur(10px)' }}
-      transition={{ duration: 0.6 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.35 }}
       role="dialog"
       aria-modal="true"
       aria-label="Intro highlight reel"
@@ -96,8 +96,8 @@ export default function PlayIntro({ onClose }: { onClose: () => void }) {
       <motion.div
         className="absolute inset-0 flex items-end justify-center"
         initial={{ scale: 1, opacity: 1 }}
-        animate={phase === 'zoom' ? { scale: [1, 1.08, 2.6], opacity: [0.9, 1, 0] } : { opacity: 0.1, scale: 1.25, filter: 'blur(4px)' }}
-        transition={{ duration: phase === 'zoom' ? 1.7 : 1.2, ease: [0.7, 0, 0.2, 1], times: phase === 'zoom' ? [0, 0.3, 1] : undefined }}
+        animate={phase === 'zoom' ? { scale: [1, 1.08, 2.2], opacity: [0.9, 1, 0] } : { opacity: 0.1, scale: 1.15 }}
+        transition={{ duration: phase === 'zoom' ? 1.4 : 0.8, ease: [0.7, 0, 0.2, 1], times: phase === 'zoom' ? [0, 0.3, 1] : undefined }}
         style={{ transformOrigin: '50% 30%' }}
       >
         <img
@@ -131,10 +131,10 @@ export default function PlayIntro({ onClose }: { onClose: () => void }) {
             <motion.div
               key={index}
               className="max-w-4xl"
-              initial={{ opacity: 0, scale: 1.06, filter: 'blur(14px)' }}
-              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, scale: 0.96, filter: 'blur(10px)' }}
-              transition={{ duration: 0.7, ease: EASE }}
+              initial={{ opacity: 0, scale: 1.03, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.45, ease: EASE }}
             >
               <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.5em] text-crimson-2 sm:text-xs">
                 Episode {String(index + 1).padStart(2, '0')} · {slide.kicker}

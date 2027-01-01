@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { profile, viewerProfiles, type ProfileId, type Project, type SectionId } from './data/portfolio';
 import { SmoothScrollProvider, useSmoothScroll } from './hooks/smoothScroll';
+import { SoundtrackProvider } from './hooks/soundtrack';
 import CustomCursor from './components/CustomCursor';
 import OpeningSequence from './components/OpeningSequence';
 import ProfileSelector from './components/ProfileSelector';
@@ -26,8 +27,10 @@ const ResumeModal = lazy(() => import('./components/ResumeModal'));
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 
 type Stage = 'opening' | 'profiles' | 'home';
+export type ThemeMode = 'dark' | 'light';
 
 const STORAGE_KEY = 'raghav-series-profile';
+const THEME_KEY = 'raghav-series-theme';
 
 function readStoredProfile(): ProfileId | null {
   try {
@@ -38,10 +41,20 @@ function readStoredProfile(): ProfileId | null {
   }
 }
 
+function readStoredTheme(): ThemeMode {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 export default function App() {
   return (
     <SmoothScrollProvider>
-      <Series />
+      <SoundtrackProvider>
+        <Series />
+      </SoundtrackProvider>
     </SmoothScrollProvider>
   );
 }
@@ -55,6 +68,7 @@ function Series() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [aura, setAura] = useState<'cinema' | 'acid' | 'vapor'>('cinema');
+  const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
   const [toast, setToast] = useState<string | null>(null);
   const { scrollTo, lock, unlock } = useSmoothScroll();
 
@@ -65,6 +79,27 @@ function Series() {
       document.documentElement.setAttribute('data-aura', aura);
     }
   }, [aura]);
+
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next = t === 'dark' ? 'light' : 'dark';
+      setToast(`Switched to ${next.toUpperCase()} theme`);
+      return next;
+    });
+  }, []);
 
   const cycleAura = useCallback(() => {
     setAura((cur) => {
@@ -147,13 +182,13 @@ function Series() {
           <CustomCursor />
 
           <AnimatePresence>
-            {stage === 'opening' && <OpeningSequence key="opening" onDone={() => setStage('profiles')} />}
+            {stage === 'opening' && <OpeningSequence key="opening" theme={theme} onToggleTheme={toggleTheme} onDone={() => setStage('profiles')} />}
             {stage === 'profiles' && <ProfileSelector key="profiles" onPick={pickProfile} />}
           </AnimatePresence>
 
           {stage === 'home' && (
             <motion.div initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.65, ease: EASE }}>
-              <Navbar order={order} profileId={profileId} aura={aura} onAura={setAura} onSwitch={pickProfile} onOpenCmd={() => setCmdOpen(true)} />
+              <Navbar order={order} profileId={profileId} aura={aura} theme={theme} onToggleTheme={toggleTheme} onAura={setAura} onSwitch={pickProfile} onOpenCmd={() => setCmdOpen(true)} />
               <main>
                 <Hero key={`hero-${profileId}`} onPlay={() => setPlaying(true)} onResume={() => setResumeOpen(true)} onCopyEmail={copyEmail} profileId={profileId} />
                 <ContinueWatching order={order} />
@@ -187,7 +222,7 @@ function Series() {
           </Suspense>
 
           <AnimatePresence>
-            {toast && (
+            {toast && stage === 'home' && (
               <motion.div
                 role="status"
                 className="glass fixed bottom-6 left-1/2 z-[150] w-[min(92vw,420px)] -translate-x-1/2 rounded-xl px-5 py-3 text-center text-sm text-bone"

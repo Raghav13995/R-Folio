@@ -154,7 +154,7 @@ export default function Skills({ onOpenProject }: { onOpenProject: (p: Project) 
       <div className="gutter">
         <div
           key={resetTick}
-          className="relative overflow-hidden rounded-2xl border border-dashed border-white/15 bg-[#0a0a10] p-6 sm:p-9"
+          className="relative overflow-hidden rounded-2xl border border-dashed border-white/15 bg-ink-2 p-6 sm:p-9"
         >
           <div
             aria-hidden

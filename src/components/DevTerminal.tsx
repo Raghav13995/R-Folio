@@ -96,7 +96,7 @@ export default function DevTerminal({ onCycleAura }: { onCycleAura: () => void }
       viewport={{ once: true }}
       transition={{ duration: 0.5, ease: EASE }}
     >
-      <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#0a0a0f] shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+      <div className="dark-surface overflow-hidden rounded-2xl border border-white/15 bg-[#0a0a0f] shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />

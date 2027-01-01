@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { sectionMeta, viewerProfiles, type ProfileId, type SectionId } from '../data/portfolio';
+import { useSoundtrack } from '../hooks/soundtrack';
 import { useSmoothScroll } from '../hooks/smoothScroll';
 import { SeriesMark } from './Poster';
 import { ProfileAvatar } from './ProfileSelector';
@@ -18,6 +19,8 @@ export default function Navbar({
   order,
   profileId,
   aura,
+  theme,
+  onToggleTheme,
   onAura,
   onSwitch,
   onOpenCmd,
@@ -25,6 +28,8 @@ export default function Navbar({
   order: SectionId[];
   profileId: ProfileId;
   aura: AuraId;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
   onAura: (a: AuraId) => void;
   onSwitch: (id: ProfileId) => void;
   onOpenCmd: () => void;
@@ -36,6 +41,7 @@ export default function Navbar({
   const [mobileNav, setMobileNav] = useState(false);
   const [active, setActive] = useState<string>('top');
   const { scrollTo } = useSmoothScroll();
+  const soundtrack = useSoundtrack();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -83,14 +89,14 @@ export default function Navbar({
     >
       <div
         className={`gutter flex h-16 items-center justify-between gap-6 transition-colors duration-300 md:h-[72px] ${
-          solid || mobileNav ? 'bg-ink/95 border-b border-white/[0.08]' : 'bg-gradient-to-b from-black/80 to-transparent'
+          solid || mobileNav ? 'bg-ink/95 border-b border-white/[0.08]' : 'bg-gradient-to-b from-ink/85 to-transparent'
         }`}
       >
-        <div className="flex items-center gap-8 lg:gap-10">
+        <div className="flex items-center gap-5 xl:gap-8">
           <button type="button" onClick={() => go('top')} className="text-[22px]" aria-label="Back to top">
             <SeriesMark />
           </button>
-          <nav className="hidden items-center gap-6 lg:flex" aria-label="Sections">
+          <nav className="hidden items-center gap-4 lg:flex xl:gap-6" aria-label="Sections">
             <NavLink label="Home" active={active === 'top'} onClick={() => go('top')} />
             {order.map((id) => (
               <NavLink key={id} label={sectionMeta[id].nav} active={active === id} onClick={() => go(id)} />
@@ -99,6 +105,45 @@ export default function Navbar({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center overflow-hidden rounded-full border border-white/15 bg-white/[0.04]" role="group" aria-label="Ambient soundtrack">
+            <button
+              type="button"
+              onClick={soundtrack.toggle}
+              aria-label={soundtrack.playing ? `Pause music (${soundtrack.track.name})` : `Play ambient music (${soundtrack.track.name})`}
+              title={soundtrack.playing ? `Playing: ${soundtrack.track.name} (click to mute)` : `Play ambient soundtrack (${soundtrack.track.name})`}
+              className="flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-semibold text-bone transition hover:text-crimson-2"
+            >
+              {soundtrack.playing ? (
+                <span className="inline-flex h-3 items-end gap-[2px]" aria-hidden>
+                  <span className="eq-bar h-full w-[2px] rounded-full bg-crimson-2" style={{ animationDelay: '0s' }} />
+                  <span className="eq-bar h-full w-[2px] rounded-full bg-crimson-2" style={{ animationDelay: '0.2s' }} />
+                  <span className="eq-bar h-full w-[2px] rounded-full bg-crimson-2" style={{ animationDelay: '0.4s' }} />
+                </span>
+              ) : (
+                <span className="text-mist" aria-hidden>♪</span>
+              )}
+              <span className="hidden 2xl:inline">{soundtrack.playing ? soundtrack.track.name : 'Rock'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={soundtrack.nextTrack}
+              aria-label="Next rock guitar track"
+              title={`Switch track (current: ${soundtrack.track.name})`}
+              className="hidden border-l border-white/15 px-2 py-1.5 text-[10px] text-mist transition hover:text-bone sm:block"
+            >
+              ⏭
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-bone transition hover:border-crimson-2 hover:text-crimson-2"
+          >
+            <span aria-hidden>{theme === 'dark' ? '☀' : '☾'}</span>
+            <span className="hidden xl:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
           <div className="hidden shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] p-1 sm:flex" role="group" aria-label="Theme aura">
             {AURAS.map((a) => (
               <button
@@ -120,9 +165,9 @@ export default function Navbar({
             type="button"
             onClick={onOpenCmd}
             aria-label="Open quick command menu"
-            className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-mist transition hover:border-white/30 hover:text-bone md:flex"
+            className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-mist transition hover:border-white/30 hover:text-bone md:flex 2xl:px-3"
           >
-            <span>Quick Jump</span>
+            <span className="hidden 2xl:inline">Quick Jump</span>
             <kbd className="rounded border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-bone">⌘K</kbd>
           </button>
           <button
@@ -154,7 +199,7 @@ export default function Navbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.97 }}
                   transition={{ duration: 0.25, ease: EASE }}
-                  className="absolute right-0 top-12 w-60 origin-top-right rounded-xl border border-white/10 bg-ink-2/95 p-2 shadow-2xl backdrop-blur-xl"
+                  className="absolute right-0 top-12 w-60 origin-top-right rounded-xl border border-white/10 bg-ink-2 p-2 shadow-2xl"
                 >
                   <p className="px-3 pb-2 pt-1 text-[10px] font-semibold tracking-[0.24em] text-smoke">WHO&apos;S WATCHING?</p>
                   {viewerProfiles.map((p) => (
@@ -196,7 +241,7 @@ export default function Navbar({
         {mobileNav && (
           <motion.nav
             aria-label="Sections"
-            className="gutter border-b border-white/5 bg-ink/95 pb-6 pt-2 backdrop-blur-xl lg:hidden"
+            className="gutter border-b border-white/5 bg-ink pb-6 pt-2 lg:hidden"
             initial={{ clipPath: 'inset(0 0 100% 0)' }}
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}

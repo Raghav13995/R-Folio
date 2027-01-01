@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { education, experience, profile, projects, type ProfileId } from '../data/portfolio';
+import { useSoundtrack } from '../hooks/soundtrack';
 import { useSmoothScroll } from '../hooks/smoothScroll';
 import { EASE, Magnetic, Particles } from './fx';
 import { SeriesMark } from './Poster';
@@ -64,6 +65,7 @@ export default function Hero({
   profileId: ProfileId;
 }) {
   const { scrollTo } = useSmoothScroll();
+  const soundtrack = useSoundtrack();
   const [copied, setCopied] = useState(false);
   const [lensIdx, setLensIdx] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -103,16 +105,16 @@ export default function Hero({
       </div>
       <Particles className="z-[1]" />
 
-      {/* Right Studio Portrait Sculpture Stage (zero red behind image, pure neutral studio cyclorama) */}
+      {/* Right Studio Portrait Sculpture Stage (larger commanding scale, crisp neutral studio light) */}
       <motion.div
         ref={stageRef}
-        className="absolute inset-x-0 top-12 z-[2] flex h-[56svh] items-end justify-center sm:h-[64svh] lg:bottom-8 lg:left-auto lg:right-[2vw] lg:top-20 lg:h-auto lg:w-[54vw] xl:right-[4vw] xl:w-[50vw]"
+        className="absolute inset-x-0 top-10 z-[2] flex h-[62svh] items-end justify-center sm:h-[68svh] lg:bottom-6 lg:left-auto lg:right-[1vw] lg:top-14 lg:h-auto lg:w-[58vw] xl:right-[2vw] xl:w-[55vw]"
         style={{ '--hx': '0', '--hy': '0' } as Record<string, string>}
         initial={{ opacity: 0, scale: 1.05, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.85, ease: EASE }}
       >
-        <div className="relative h-full w-full lg:h-[84vh]">
+        <div className="relative h-full w-full lg:h-[90vh]">
           {/* Soft Neutral Silver Studio Cyclorama Backlight */}
           <div
             aria-hidden
@@ -220,7 +222,7 @@ export default function Hero({
               dragMomentum={false}
               whileDrag={{ scale: 1.08, rotate: 2 }}
               data-cursor="drag"
-              className="sticker-pop pointer-events-auto absolute bottom-[12%] left-[-2%] z-20 hidden -rotate-2 cursor-grab select-none rounded-xl border border-white/25 bg-[#0d0d13] px-3.5 py-2 active:cursor-grabbing md:block"
+              className="sticker-pop pointer-events-auto absolute bottom-[12%] left-[-2%] z-20 hidden -rotate-2 cursor-grab select-none rounded-xl border border-white/25 bg-ink-2 px-3.5 py-2 active:cursor-grabbing md:block"
             >
               <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-crimson-2">⚡ DRAG ME</p>
               <p className="text-xs font-bold text-bone">1000+ DSA · Keys &amp; Reels</p>
@@ -231,7 +233,14 @@ export default function Hero({
 
       {/* Smooth Readability Scrims */}
       <div aria-hidden className="absolute inset-x-0 top-[36svh] z-[3] h-[38svh] bg-gradient-to-b from-transparent via-ink/80 to-ink lg:hidden" />
-      <div aria-hidden className="absolute inset-0 z-[3] hidden bg-[linear-gradient(90deg,var(--color-ink)_0%,rgba(7,7,10,0.86)_38%,transparent_60%)] lg:block" />
+      <div
+        aria-hidden
+        className="absolute inset-0 z-[3] hidden lg:block"
+        style={{
+          background:
+            'linear-gradient(90deg, var(--color-ink) 0%, color-mix(in srgb, var(--color-ink) 78%, transparent) 24%, transparent 44%)',
+        }}
+      />
       <div aria-hidden className="absolute inset-x-0 bottom-0 z-[3] h-44 bg-gradient-to-t from-ink to-transparent" />
 
       {/* Left Editorial Typography & Interactive Identity Console */}
@@ -243,9 +252,9 @@ export default function Hero({
       >
         {/* Top Live Status + Series Mark */}
         <motion.div variants={item} className="mb-4 flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0b0b10] px-3.5 py-1 text-[11px] font-medium text-bone">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-ink-2 px-3.5 py-1 text-[11px] font-medium text-bone">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            {experience[0].role} · {experience[0].company}
+            {experience[0].role} · Agentic AI &amp; Full-Stack
           </span>
           <span className="hidden font-mono text-[10px] tracking-[0.22em] text-smoke sm:inline">
             {projects.length} ORIGINALS
@@ -307,7 +316,7 @@ export default function Hero({
         </motion.p>
 
         {/* Interactive Focus Lens Switcher (hover or tap to inspect focus domains) */}
-        <motion.div variants={item} className="mt-5 max-w-xl">
+        <motion.div variants={item} className="mt-5 max-w-md">
           <div className="flex flex-wrap gap-1.5">
             {LENSES.map((l, idx) => {
               const active = idx === lensIdx;
@@ -319,7 +328,7 @@ export default function Hero({
                   onClick={() => setLensIdx(idx)}
                   className={`rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition ${
                     active
-                      ? 'border-white bg-white text-ink'
+                      ? 'border-bone bg-bone text-ink'
                       : 'border-white/15 bg-white/[0.03] text-mist hover:border-white/35 hover:text-bone'
                   }`}
                 >
@@ -350,7 +359,10 @@ export default function Hero({
             <button
               type="button"
               data-cursor="play"
-              onClick={onPlay}
+              onClick={() => {
+                soundtrack.start();
+                onPlay();
+              }}
               className="flex min-h-12 items-center gap-3 rounded-full bg-bone px-7 py-3 text-sm font-bold tracking-wide text-ink shadow-[0_0_32px_rgba(244,241,236,0.18)] transition hover:bg-white sm:px-8"
             >
               <span className="text-base text-crimson">▶</span> Play Intro
