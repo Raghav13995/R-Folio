@@ -49,15 +49,15 @@ export default function About() {
         >
           <Tilt max={6} className="group rounded-2xl">
             <div className="relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-white/15">
-              <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_30%,#5a0b1b,#14060a_60%,#07070a)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_30%,#1b1b24,#0d0d12_60%,#07070a)]" />
               <div className="absolute inset-0 opacity-45 [background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.03)_0px,rgba(255,255,255,0.03)_1px,transparent_1px,transparent_28px)]" />
-              {/* Editorial overhead spotlight & orbital frame */}
+              {/* Editorial overhead silver studio spotlight */}
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 top-0 h-3/4 opacity-45"
                 style={{
                   clipPath: 'polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%)',
-                  background: 'linear-gradient(180deg, rgba(255,61,90,0.35) 0%, transparent 90%)',
+                  background: 'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, transparent 90%)',
                 }}
               />
               <div aria-hidden className="pointer-events-none absolute inset-4 rounded-xl border border-white/10" />
