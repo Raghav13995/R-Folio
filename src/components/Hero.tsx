@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { education, experience, profile, projects, type ProfileId } from '../data/portfolio';
 import { useSoundtrack } from '../hooks/soundtrack';
 import { useSmoothScroll } from '../hooks/smoothScroll';
@@ -30,28 +30,53 @@ const LENSES = [
 ] as const;
 
 const MARQUEE_STACK = [
-  'Java',
-  'Spring Boot',
-  'Microservices',
-  'React.js',
-  'Node.js',
-  'Python',
-  'Agentic AI',
-  'Google Cloud Platform',
-  'BigQuery',
-  'Apache Spark',
-  'Apache Airflow',
-  'Docker',
-  'MongoDB',
-  'MySQL',
-  'Redis',
+  'Java', 'Spring Boot', 'Microservices', 'React.js', 'Node.js', 'Python',
+  'Agentic AI', 'Google Cloud Platform', 'BigQuery', 'Apache Spark',
+  'Apache Airflow', 'Docker', 'MongoDB', 'MySQL', 'Redis',
 ];
 
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.08 } } };
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06, delayChildren: 0.08 } },
+};
 const item = {
   hidden: { opacity: 0, y: 18 },
   show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
 };
+
+/* Split-letter kinetic wordmark */
+function KineticWord({
+  text,
+  className,
+  delay = 0,
+  reduced,
+}: {
+  text: string;
+  className?: string;
+  delay?: number;
+  reduced: boolean;
+}) {
+  return (
+    <span className={className} aria-label={text}>
+      {text.split('').map((ch, i) => (
+        <motion.span
+          key={`${ch}-${i}`}
+          aria-hidden
+          className="inline-block will-change-transform"
+          initial={reduced ? false : { y: '110%', rotate: 6, opacity: 0 }}
+          animate={{ y: '0%', rotate: 0, opacity: 1 }}
+          transition={{
+            duration: 0.75,
+            delay: delay + i * 0.045,
+            ease: [0.16, 1, 0.3, 1],
+          }}
+        >
+          {ch === ' ' ? '\u00A0' : ch}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
 
 export default function Hero({
   onPlay,
@@ -66,9 +91,12 @@ export default function Hero({
 }) {
   const { scrollTo } = useSmoothScroll();
   const soundtrack = useSoundtrack();
+  const reduced = useReducedMotion() ?? false;
   const [copied, setCopied] = useState(false);
   const [lensIdx, setLensIdx] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const spotRef = useRef<HTMLDivElement>(null);
 
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (e.pointerType !== 'mouse' || !stageRef.current) return;
@@ -77,6 +105,10 @@ export default function Hero({
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     stageRef.current.style.setProperty('--hx', nx.toFixed(3));
     stageRef.current.style.setProperty('--hy', ny.toFixed(3));
+    if (spotRef.current) {
+      spotRef.current.style.setProperty('--mx', `${e.clientX}px`);
+      spotRef.current.style.setProperty('--my', `${e.clientY}px`);
+    }
   };
 
   const resetParallax = () => {
@@ -94,7 +126,7 @@ export default function Hero({
       onPointerLeave={resetParallax}
       className="relative min-h-[100svh] overflow-hidden"
     >
-      {/* Architectural Hairline Grid Lines + Ambient Wash */}
+      {/* ── Ambient wash + hairline architecture ───────────────────── */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div
           className="absolute bottom-[-22%] left-[-12%] h-[65vh] w-[55vw] rounded-full opacity-55"
@@ -103,9 +135,23 @@ export default function Hero({
         <div className="absolute inset-y-0 left-[50%] hidden w-px bg-white/[0.045] lg:block" />
         <div className="absolute inset-x-0 top-[76px] hidden h-px bg-white/[0.045] lg:block" />
       </div>
+
+      {/* Cursor-following spotlight (desktop) */}
+      {!reduced && (
+        <div
+          ref={spotRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-[1] hidden lg:block"
+          style={{
+            background:
+              'radial-gradient(340px circle at var(--mx, 50%) var(--my, 40%), rgba(255,255,255,0.055), transparent 62%)',
+          }}
+        />
+      )}
+
       <Particles className="z-[1]" />
 
-      {/* Right Studio Portrait Sculpture Stage (larger commanding scale, crisp neutral studio light) */}
+      {/* ── Right studio portrait sculpture stage ──────────────────── */}
       <motion.div
         ref={stageRef}
         className="absolute inset-x-0 top-10 z-[2] flex h-[62svh] items-end justify-center sm:h-[68svh] lg:bottom-6 lg:left-auto lg:right-[1vw] lg:top-14 lg:h-auto lg:w-[58vw] xl:right-[2vw] xl:w-[55vw]"
@@ -114,8 +160,16 @@ export default function Hero({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.85, ease: EASE }}
       >
-        <div className="relative h-full w-full lg:h-[90vh]">
-          {/* Soft Neutral Silver Studio Cyclorama Backlight */}
+        {/* 3D tilt wrapper */}
+        <div
+          className="relative h-full w-full transition-transform duration-200 ease-out lg:h-[90vh]"
+          style={{
+            transform:
+              'perspective(1400px) rotateX(calc(var(--hy,0) * -2.2deg)) rotateY(calc(var(--hx,0) * 2.6deg))',
+            transformStyle: 'preserve-3d',
+          }}
+        >
+          {/* Cyclorama backlight */}
           <div
             aria-hidden
             className="rim-pulse pointer-events-none absolute bottom-[6%] left-1/2 h-[78%] w-[80%] rounded-full"
@@ -125,7 +179,7 @@ export default function Hero({
             }}
           />
 
-          {/* Editorial Viewfinder Frame & Studio Telemetry */}
+          {/* Viewfinder brackets + telemetry */}
           <motion.div
             aria-hidden
             initial={{ opacity: 0, scale: 1.04 }}
@@ -133,10 +187,20 @@ export default function Hero({
             transition={{ duration: 0.7, delay: 0.12, ease: EASE }}
             className="pointer-events-none absolute inset-x-[6%] bottom-[12%] top-[5%] hidden lg:block"
           >
-            <span className="absolute left-0 top-0 h-5 w-5 border-l border-t border-white/25" />
-            <span className="absolute right-0 top-0 h-5 w-5 border-r border-t border-white/25" />
-            <span className="absolute bottom-0 left-0 h-5 w-5 border-b border-l border-white/25" />
-            <span className="absolute bottom-0 right-0 h-5 w-5 border-b border-r border-white/25" />
+            {[
+              'left-0 top-0 border-l border-t',
+              'right-0 top-0 border-r border-t',
+              'bottom-0 left-0 border-b border-l',
+              'bottom-0 right-0 border-b border-r',
+            ].map((cls, i) => (
+              <motion.span
+                key={i}
+                className={`absolute h-5 w-5 border-white/25 ${cls}`}
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4, delay: 0.25 + i * 0.07, ease: EASE }}
+              />
+            ))}
             <div className="absolute left-3 top-2.5 flex items-center gap-2 font-mono text-[9px] tracking-[0.22em] text-smoke">
               <span>{profile.location.toUpperCase()}</span>
             </div>
@@ -146,7 +210,7 @@ export default function Hero({
             </div>
           </motion.div>
 
-          {/* Back Parallax Layer: Spinning Calibration Orbital Rings */}
+          {/* Back parallax — orbital rings */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 transition-transform duration-200 ease-out"
@@ -158,7 +222,7 @@ export default function Hero({
             <div className="orbit-ccw absolute bottom-[14%] left-1/2 h-[64%] w-[64%] rounded-full border border-dotted border-white/18" />
           </div>
 
-          {/* Mid Parallax Layer: Crisp White-Tee Cutout Portrait + Subtle Focus Scan */}
+          {/* Mid parallax — portrait */}
           <div
             className="relative h-full w-full transition-transform duration-200 ease-out"
             style={{
@@ -182,14 +246,14 @@ export default function Hero({
             />
           </div>
 
-          {/* Foreground Parallax Layer: Minimalist Editorial Leader Callouts (zero boxy overlay clutter) */}
+          {/* Foreground parallax — callouts + floating chips */}
           <div
             className="pointer-events-none absolute inset-0 transition-transform duration-200 ease-out"
             style={{
               transform: 'translate3d(calc(var(--hx, 0) * 18px), calc(var(--hy, 0) * 10px), 0)',
             }}
           >
-            {/* Upper-Left Spec Callout */}
+            {/* Upper-left spec */}
             <motion.div
               initial={{ opacity: 0, x: -12 }}
               animate={{ opacity: 1, x: 0 }}
@@ -201,7 +265,7 @@ export default function Hero({
               <p className="text-[11px] text-smoke">SGSITS Indore &apos;26</p>
             </motion.div>
 
-            {/* Upper-Right Spec Callout */}
+            {/* Upper-right spec */}
             <motion.div
               initial={{ opacity: 0, x: 12 }}
               animate={{ opacity: 1, x: 0 }}
@@ -213,16 +277,51 @@ export default function Hero({
               <p className="text-[11px] text-smoke">{experience[0].role}</p>
             </motion.div>
 
-            {/* Interactive Kinetic Draggable Stamp (cleanly clear of hands) */}
+            {/* Floating glass stat chips */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.7, ease: EASE }}
+              className="hero-float absolute right-[6%] top-[46%] hidden lg:block"
+            >
+              <div className="glass rounded-2xl px-3 py-2 text-right">
+                <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-smoke">Stack depth</p>
+                <p className="text-sm font-bold text-bone">15+ tools</p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.8, ease: EASE }}
+              className="hero-float-delay absolute left-[4%] top-[54%] hidden lg:block"
+            >
+              <div className="glass rounded-2xl px-3 py-2">
+                <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-smoke">DSA</p>
+                <p className="text-sm font-bold text-bone">1000+</p>
+              </div>
+            </motion.div>
+
+            {/* Draggable kinetic stamp */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.55, ease: EASE }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                rotate: dragging ? 2 : [-2, 1.5, -2],
+              }}
+              transition={
+                dragging
+                  ? { duration: 0.2 }
+                  : { opacity: { duration: 0.55, delay: 0.55 }, y: { duration: 0.55, delay: 0.55 }, rotate: { duration: 4, repeat: Infinity, ease: 'easeInOut' } }
+              }
               drag
               dragMomentum={false}
-              whileDrag={{ scale: 1.08, rotate: 2 }}
+              whileDrag={{ scale: 1.08 }}
+              onDragStart={() => setDragging(true)}
+              onDragEnd={() => setDragging(false)}
               data-cursor="drag"
-              className="sticker-pop pointer-events-auto absolute bottom-[12%] left-[-2%] z-20 hidden -rotate-2 cursor-grab select-none rounded-xl border border-white/25 bg-ink-2 px-3.5 py-2 active:cursor-grabbing md:block"
+              className="sticker-pop pointer-events-auto absolute bottom-[12%] left-[-2%] z-20 hidden cursor-grab select-none rounded-xl border border-white/25 bg-ink-2 px-3.5 py-2 active:cursor-grabbing md:block"
             >
               <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-crimson-2">⚡ DRAG ME</p>
               <p className="text-xs font-bold text-bone">1000+ DSA · Keys &amp; Reels</p>
@@ -231,7 +330,7 @@ export default function Hero({
         </div>
       </motion.div>
 
-      {/* Smooth Readability Scrims */}
+      {/* ── Readability scrims ─────────────────────────────────────── */}
       <div aria-hidden className="absolute inset-x-0 top-[36svh] z-[3] h-[38svh] bg-gradient-to-b from-transparent via-ink/80 to-ink lg:hidden" />
       <div
         aria-hidden
@@ -243,17 +342,20 @@ export default function Hero({
       />
       <div aria-hidden className="absolute inset-x-0 bottom-0 z-[3] h-44 bg-gradient-to-t from-ink to-transparent" />
 
-      {/* Left Editorial Typography & Interactive Identity Console */}
+      {/* ── Left editorial typography & identity console ───────────── */}
       <motion.div
         className="gutter relative z-[4] flex min-h-[100svh] flex-col justify-end pb-20 pt-[48svh] sm:pb-24 lg:max-w-[54vw] lg:justify-center lg:pb-16 lg:pt-24"
         variants={container}
         initial="hidden"
         animate="show"
       >
-        {/* Top Live Status + Series Mark */}
+        {/* Live status + series mark */}
         <motion.div variants={item} className="mb-4 flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-ink-2 px-3.5 py-1 text-[11px] font-medium text-bone">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
             {experience[0].role} · Agentic AI &amp; Full-Stack
           </span>
           <span className="hidden font-mono text-[10px] tracking-[0.22em] text-smoke sm:inline">
@@ -265,26 +367,26 @@ export default function Hero({
           <SeriesMark />
         </motion.div>
 
-        {/* Sculptural Display + Italic Serif Contrast Lockup */}
+        {/* Sculptural display + italic serif lockup (kinetic split-letter) */}
         <motion.div variants={item} className="flex flex-wrap items-baseline gap-x-4 sm:gap-x-5">
           <h1
-            className="font-display leading-[0.82] tracking-[0.02em] text-bone"
+            className="overflow-hidden font-display leading-[0.82] tracking-[0.02em] text-bone"
             style={{ fontSize: 'clamp(4rem, 11vw, 9.5rem)' }}
           >
-            {profile.firstName}
+            <KineticWord text={profile.firstName} reduced={reduced} delay={0.15} />
           </h1>
           <span
-            className="font-serif italic leading-[0.9] text-bone/90"
+            className="overflow-hidden font-serif italic leading-[0.9] text-bone/90"
             style={{ fontSize: 'clamp(2.8rem, 6.2vw, 5.2rem)' }}
           >
-            Agrawal.
+            <KineticWord text="Agrawal." reduced={reduced} delay={0.32} />
           </span>
         </motion.div>
 
-        {/* Crimson Accent Tracking + Self-Drawing Underline */}
+        {/* Crimson accent + self-drawing underline */}
         <div className="mt-1.5 flex items-center gap-4">
           <motion.p
-            initial={{ opacity: 0, letterSpacing: '0.36em' }}
+            initial={reduced ? false : { opacity: 0, letterSpacing: '0.36em' }}
             animate={{ opacity: 1, letterSpacing: '0.52em' }}
             transition={{ duration: 0.75, delay: 0.2, ease: EASE }}
             className="font-sans text-xs font-bold text-crimson-2 sm:text-sm"
@@ -304,18 +406,14 @@ export default function Hero({
           </svg>
         </div>
 
-        {/* Concise Bold Editorial Statement */}
-        <motion.p
-          variants={item}
-          className="mt-5 max-w-xl text-base font-normal leading-relaxed text-silver sm:text-lg"
-        >
-          Architecting{' '}
-          <span className="font-semibold text-bone">scalable backend systems</span>,{' '}
+        {/* Statement */}
+        <motion.p variants={item} className="mt-5 max-w-xl text-base font-normal leading-relaxed text-silver sm:text-lg">
+          Architecting <span className="font-semibold text-bone">scalable backend systems</span>,{' '}
           <span className="font-serif text-xl italic text-bone">Agentic AI</span> workflows &amp; expressive
           full-stack digital products.
         </motion.p>
 
-        {/* Interactive Focus Lens Switcher (hover or tap to inspect focus domains) */}
+        {/* Interactive lens switcher — sliding pill */}
         <motion.div variants={item} className="mt-5 max-w-md">
           <div className="flex flex-wrap gap-1.5">
             {LENSES.map((l, idx) => {
@@ -326,13 +424,20 @@ export default function Hero({
                   type="button"
                   onMouseEnter={() => setLensIdx(idx)}
                   onClick={() => setLensIdx(idx)}
-                  className={`rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition ${
+                  className={`relative rounded-full border px-3 py-1 font-mono text-[11px] font-medium transition-colors ${
                     active
-                      ? 'border-bone bg-bone text-ink'
+                      ? 'border-transparent text-ink'
                       : 'border-white/15 bg-white/[0.03] text-mist hover:border-white/35 hover:text-bone'
                   }`}
                 >
-                  {l.label}
+                  {active && (
+                    <motion.span
+                      layoutId="lens-pill"
+                      className="absolute inset-0 rounded-full bg-bone"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative z-10">{l.label}</span>
                 </button>
               );
             })}
@@ -353,7 +458,7 @@ export default function Hero({
           </div>
         </motion.div>
 
-        {/* Primary CTA Row */}
+        {/* Primary CTA row */}
         <motion.div variants={item} className="mt-7 flex flex-wrap items-center gap-3">
           <Magnetic>
             <button
@@ -363,9 +468,15 @@ export default function Hero({
                 soundtrack.start();
                 onPlay();
               }}
-              className="flex min-h-12 items-center gap-3 rounded-full bg-bone px-7 py-3 text-sm font-bold tracking-wide text-ink shadow-[0_0_32px_rgba(244,241,236,0.18)] transition hover:bg-white sm:px-8"
+              className="group relative flex min-h-12 items-center gap-3 overflow-hidden rounded-full bg-bone px-7 py-3 text-sm font-bold tracking-wide text-ink shadow-[0_0_32px_rgba(244,241,236,0.18)] transition hover:shadow-[0_0_48px_rgba(244,241,236,0.32)] sm:px-8"
             >
-              <span className="text-base text-crimson">▶</span> Play Intro
+              {/* shimmer sweep */}
+              <span
+                aria-hidden
+                className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/70 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+              />
+              <span className="relative text-base text-crimson transition-transform group-hover:scale-110">▶</span>
+              <span className="relative">Play Intro</span>
             </button>
           </Magnetic>
 
@@ -374,18 +485,18 @@ export default function Hero({
               <button
                 type="button"
                 onClick={onResume}
-                className="glass flex min-h-12 items-center gap-2.5 rounded-full px-6 py-3 text-sm font-semibold text-bone transition hover:border-white/35 hover:bg-white/10 sm:px-7"
+                className="group glass flex min-h-12 items-center gap-2.5 rounded-full px-6 py-3 text-sm font-semibold text-bone transition hover:border-white/35 hover:bg-white/10 sm:px-7"
               >
-                <span>⤓</span> View Resume
+                <span className="transition-transform group-hover:-translate-y-0.5">⤓</span> View Resume
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => scrollTo('#originals')}
-                className="glass flex min-h-12 items-center gap-2.5 rounded-full px-6 py-3 text-sm font-semibold text-bone transition hover:border-white/35 hover:bg-white/10 sm:px-7"
+                className="group glass flex min-h-12 items-center gap-2.5 rounded-full px-6 py-3 text-sm font-semibold text-bone transition hover:border-white/35 hover:bg-white/10 sm:px-7"
               >
                 <span>Explore Projects</span>
-                <span className="text-crimson-2">→</span>
+                <span className="text-crimson-2 transition-transform group-hover:translate-x-1">→</span>
               </button>
             )}
           </Magnetic>
@@ -397,9 +508,34 @@ export default function Hero({
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1800);
             }}
-            className="flex min-h-12 items-center gap-2 rounded-full border border-white/18 bg-black/55 px-4 text-xs font-medium text-mist transition hover:border-bone hover:text-bone"
+            className="group flex min-h-12 items-center gap-2 rounded-full border border-white/18 bg-black/55 px-4 text-xs font-medium text-mist transition hover:border-bone hover:text-bone"
           >
-            <span className="font-mono text-crimson-2">{copied ? '✓' : '✉'}</span>
+            <span className="font-mono text-crimson-2">
+              <AnimatePresence mode="wait" initial={false}>
+                {copied ? (
+                  <motion.span
+                    key="check"
+                    initial={{ scale: 0, rotate: -90 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    exit={{ scale: 0, rotate: 90 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                    className="inline-block"
+                  >
+                    ✓
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="mail"
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    className="inline-block"
+                  >
+                    ✉
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </span>
             <span>{copied ? 'Copied!' : profile.email}</span>
           </button>
 
@@ -407,16 +543,21 @@ export default function Hero({
             type="button"
             onClick={() => scrollTo('#about')}
             aria-label="Scroll to About"
-            className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-sm text-bone transition hover:border-bone hover:bg-white/10"
+            className="group flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-sm text-bone transition hover:border-bone hover:bg-white/10"
             title="Scroll to explore"
           >
-            ↓
+            <motion.span
+              animate={reduced ? undefined : { y: [0, 4, 0] }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              ↓
+            </motion.span>
           </button>
         </motion.div>
       </motion.div>
 
-      {/* GPU Tech-Stack Marquee */}
-      <div className="marquee-wrap pointer-events-auto absolute inset-x-0 bottom-3 z-[4] overflow-hidden border-y border-white/[0.06] bg-black/50 py-2">
+      {/* ── Dual-row GPU tech-stack marquee ────────────────────────── */}
+      <div className="marquee-wrap pointer-events-auto absolute inset-x-0 bottom-3 z-[4] overflow-hidden border-y border-white/[0.06] bg-black/50 py-2 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)] hover:[animation-play-state:paused]">
         <div className="marquee-track">
           {[...MARQUEE_STACK, ...MARQUEE_STACK].map((tech, idx) => (
             <span
@@ -425,6 +566,17 @@ export default function Hero({
             >
               <span>{tech}</span>
               <span className="h-1 w-1 rounded-full bg-crimson-2/70" />
+            </span>
+          ))}
+        </div>
+        <div className="marquee-track marquee-reverse mt-1.5 opacity-40">
+          {[...MARQUEE_STACK.slice().reverse(), ...MARQUEE_STACK.slice().reverse()].map((tech, idx) => (
+            <span
+              key={`rev-${tech}-${idx}`}
+              className="flex items-center gap-4 px-4 text-[9px] font-medium uppercase tracking-[0.3em] text-smoke"
+            >
+              <span>{tech}</span>
+              <span className="h-0.5 w-0.5 rounded-full bg-white/40" />
             </span>
           ))}
         </div>
