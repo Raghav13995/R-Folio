@@ -1,104 +1,128 @@
-import { useRef } from 'react';
-import { motion } from 'framer-motion';
-import { achievements, certifications } from '../data/portfolio';
-import { EASE, SectionHeading, Tilt } from './fx';
-import { RailButtons } from './Rail';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useInView } from 'framer-motion';
+import { achievementStats, profile, type AchievementStat } from '../data/portfolio';
+import { EASE, SectionHeading } from './fx';
 
-function Laurel({ side }: { side: 'l' | 'r' }) {
-  return (
-    <svg viewBox="0 0 30 64" className={`h-14 w-auto text-[#d9b46a] ${side === 'r' ? '-scale-x-100' : ''}`} aria-hidden>
-      <path d="M26 62C10 52 4 36 8 4" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      {[10, 18, 26, 34, 42, 50].map((y, i) => (
-        <ellipse key={y} cx={i < 2 ? 9 : 8 + i * 1.6} cy={y} rx="5" ry="2.2" fill="currentColor" opacity="0.85" transform={`rotate(-40 ${8 + i * 1.6} ${y})`} />
-      ))}
-    </svg>
-  );
+function AnimatedNumber({ stat }: { stat: AchievementStat }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-10% 0px' });
+  const [val, setVal] = useState<string>(stat.displayValue);
+
+  useEffect(() => {
+    if (!inView) return;
+    const target = stat.numericTarget;
+    const decimals = stat.decimals;
+    const duration = 900;
+    const start = performance.now();
+    let raf = 0;
+
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const current = (target * eased).toFixed(decimals);
+      setVal(`${current}${stat.suffix ?? ''}`);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else setVal(stat.displayValue);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, stat]);
+
+  return <span ref={ref}>{val}</span>;
 }
 
 export default function Achievements() {
-  const rail = useRef<HTMLDivElement>(null);
-  const issuers = Array.from(new Set(certifications.map((c) => c.issuer)));
-
   return (
     <>
-      <SectionHeading kicker="Awards season" title="Top Moments" />
+      <SectionHeading
+        kicker="Awards & Proof of Work"
+        title="Achievements & Metrics"
+        aside={<p className="max-w-xs text-sm text-mist">Academic honors, state merit recognition, and 1000+ algorithmic problem-solving milestones.</p>}
+      />
 
-      <div className="gutter grid gap-4 sm:grid-cols-2 lg:grid-cols-3 [perspective:1400px]">
-        {achievements.map((a, i) => (
-          <motion.div
+      <div className="gutter grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {achievementStats.map((a, i) => (
+          <motion.article
             key={a.id}
-            initial={{ opacity: 0, y: 50, rotateX: 18 }}
-            whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-            viewport={{ once: true, margin: '-8% 0px' }}
-            transition={{ duration: 0.9, delay: i * 0.08, ease: EASE }}
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-4% 0px' }}
+            transition={{ duration: 0.45, delay: i * 0.05, ease: EASE }}
+            className="spotlight-card group relative overflow-hidden rounded-2xl border border-white/10 bg-ink-2 p-6 transition hover:border-white/25"
           >
-            <Tilt max={8} className="group h-full rounded-2xl">
-              <article className="relative flex h-full min-h-[340px] flex-col items-center overflow-hidden rounded-2xl bg-[radial-gradient(120%_80%_at_50%_0%,#2a1f10,#0d0b08_60%,#07070a)] px-5 pb-6 pt-8 text-center ring-1 ring-[#d9b46a]/20 transition duration-500 group-hover:ring-[#d9b46a]/60">
-                <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#d9b46a]/70 to-transparent" />
-                <div aria-hidden className="absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-[#d9b46a]/10 blur-3xl transition duration-700 group-hover:bg-[#d9b46a]/25" />
-                <div className="relative flex items-center gap-1">
-                  <Laurel side="l" />
-                  <div className="px-1">
-                    <p className="text-[9px] font-bold uppercase leading-tight tracking-[0.24em] text-[#d9b46a]">{a.laurel}</p>
-                  </div>
-                  <Laurel side="r" />
-                </div>
-                <h3 className="relative mt-6 font-display text-[2.1rem] leading-[0.92] tracking-wide text-bone">{a.title}</h3>
-                <p className="relative mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#d9b46a]">{a.org}</p>
-                <p className="relative mt-4 text-[13px] leading-relaxed text-bone/70">{a.detail}</p>
-                {a.link && (
-                  <a
-                    href={a.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-cursor="link"
-                    className="relative mt-auto inline-flex min-h-10 items-center gap-1 pt-5 text-xs font-semibold tracking-wide text-bone underline decoration-[#d9b46a]/60 underline-offset-4 hover:decoration-[#d9b46a]"
-                  >
-                    View certificate ↗
-                  </a>
-                )}
-              </article>
-            </Tilt>
-          </motion.div>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full opacity-15 transition duration-300 group-hover:opacity-30"
+              style={{ background: `radial-gradient(circle, ${a.accent}, transparent 70%)` }}
+            />
+            <p className="font-display text-4xl leading-none tracking-wide sm:text-5xl" style={{ color: a.accent }}>
+              <AnimatedNumber stat={a} />
+            </p>
+            <h3 className="mt-3 text-base font-semibold text-bone">{a.label}</h3>
+            <p className="mt-1 font-mono text-xs text-mist">{a.context}</p>
+          </motion.article>
         ))}
       </div>
 
-      {/* certifications rail (shown when certifications are added) */}
-      {certifications.length > 0 && (
-        <div className="mt-14">
-          <div className="gutter mb-2 flex flex-wrap items-end justify-between gap-2">
-            <h3 className="font-sans text-lg font-semibold text-bone sm:text-2xl">
-              Certified <span className="text-mist">· {certifications.length} credentials</span>
-            </h3>
-            <p className="text-xs text-smoke">{issuers.join(' · ')}</p>
+      {/* GitHub & Coding Profiles Strip */}
+      <div className="gutter mt-6">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-ink-2 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-crimson-2">PROFILES &amp; CODE</p>
+            <h3 className="mt-1 font-display text-2xl tracking-wide text-bone">GitHub &amp; Competitive Coding</h3>
+            <p className="mt-0.5 text-xs text-mist">Explore source repositories and coding profiles.</p>
           </div>
-          <div className="group/rail relative">
-            <div ref={rail} className="rail gutter flex snap-x gap-3 overflow-x-auto py-5">
-              {certifications.map((c, i) => (
-                <motion.a
-                  key={c.name}
-                  href={c.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-cursor="link"
-                  className="group relative flex w-[230px] shrink-0 snap-start flex-col justify-between rounded-xl bg-ink-2 p-4 ring-1 ring-white/10 transition hover:-translate-y-1 hover:ring-white/30"
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: Math.min(i, 6) * 0.04, ease: EASE }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-crimson-2">{c.issuer}</span>
-                    <span className="text-sm text-smoke transition group-hover:text-bone">↗</span>
-                  </div>
-                  <p className="mt-6 text-sm font-medium leading-snug text-bone">{c.name}</p>
-                </motion.a>
-              ))}
-            </div>
-            <RailButtons rail={rail} />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={profile.links.github}
+              target="_blank"
+              rel="noreferrer"
+              data-cursor="link"
+              className="rounded-lg bg-crimson px-4 py-2 text-xs font-bold text-white transition hover:bg-crimson-2"
+            >
+              GitHub (@Raghav13995) ↗
+            </a>
+            <a
+              href={profile.links.portfolioRepo}
+              target="_blank"
+              rel="noreferrer"
+              data-cursor="link"
+              className="rounded-lg border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-bone transition hover:border-crimson-2"
+            >
+              R-Folio Repo ↗
+            </a>
+            {profile.links.leetcode ? (
+              <a
+                href={profile.links.leetcode}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-bone"
+              >
+                LeetCode ↗
+              </a>
+            ) : (
+              <span className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-2 font-mono text-[11px] text-smoke">
+                LeetCode · Link Pending
+              </span>
+            )}
+            {profile.links.codechef ? (
+              <a
+                href={profile.links.codechef}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-bone"
+              >
+                CodeChef ↗
+              </a>
+            ) : (
+              <span className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-2 font-mono text-[11px] text-smoke">
+                CodeChef · Link Pending
+              </span>
+            )}
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 }

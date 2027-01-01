@@ -72,16 +72,29 @@ export default function About() {
         </motion.div>
 
         <div>
-          <motion.p
-            className="font-serif text-[clamp(1.5rem,3vw,2.35rem)] italic leading-[1.18] text-bone"
+          <motion.div
+            className="relative rounded-2xl border border-white/10 bg-ink-2/70 p-6 sm:p-7"
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.75, ease: EASE }}
+            transition={{ duration: 0.65, ease: EASE }}
           >
-            “{profile.intro}”
-          </motion.p>
-          <p className="mt-4 text-sm text-mist">— {profile.fullName}</p>
+            <div aria-hidden className="absolute bottom-6 left-0 top-6 w-[3px] rounded-full bg-gradient-to-b from-crimson via-crimson-2 to-transparent" />
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-crimson-2">THE ENGINEER · BIO</p>
+            <p className="mt-3 font-sans text-lg font-semibold leading-snug tracking-tight text-bone sm:text-xl">
+              I am a software engineer passionate about building{' '}
+              <span className="text-crimson-2">scalable applications</span>, solving complex problems, and exploring emerging technologies.
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-mist">
+              My interests include{' '}
+              <span className="font-medium text-bone/90">backend engineering</span>,{' '}
+              <span className="font-medium text-bone/90">full-stack development</span>,{' '}
+              <span className="font-medium text-bone/90">cloud technologies</span>,{' '}
+              <span className="font-medium text-bone/90">data engineering</span>, and{' '}
+              <span className="font-medium text-bone/90">Agentic AI</span>. I enjoy transforming real-world problems into practical software solutions through clean architecture and modern technologies.
+            </p>
+            <p className="mt-4 font-mono text-xs text-smoke">— {profile.fullName}</p>
+          </motion.div>
 
           <motion.dl
             className="mt-8 grid gap-px overflow-hidden rounded-xl bg-white/10 sm:grid-cols-2"

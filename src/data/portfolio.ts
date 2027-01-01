@@ -22,7 +22,10 @@ export const profile = {
   links: {
     linkedin: 'https://www.linkedin.com/in/raghav-agrawal-7a72a6250/',
     instagram: 'https://www.instagram.com/raghav.agrawal.25/',
-    github: '',
+    github: 'https://github.com/Raghav13995',
+    portfolioRepo: 'https://github.com/Raghav13995/R-Folio',
+    leetcode: '',
+    codechef: '',
   },
   resumePdf: '',
   portrait: {
@@ -308,6 +311,80 @@ export const projects: Project[] = [
     ],
     palette: { from: '#0c2419', via: '#115e3b', to: '#070b09', accent: '#34d399' },
     motif: 'flow',
+  },
+];
+
+export type AchievementStat = {
+  id: string;
+  numericTarget: number;
+  decimals: number;
+  suffix?: string;
+  displayValue: string;
+  label: string;
+  context: string;
+  accent: string;
+};
+
+export const achievementStats: AchievementStat[] = [
+  {
+    id: 'cgpa',
+    numericTarget: 8.08,
+    decimals: 2,
+    suffix: ' CGPA',
+    displayValue: '8.08 CGPA',
+    label: 'B.Tech Information Technology',
+    context: 'SGSITS Indore (2022 – 2026)',
+    accent: '#ff3d5a',
+  },
+  {
+    id: 'class10',
+    numericTarget: 98.6,
+    decimals: 1,
+    suffix: '%',
+    displayValue: '98.6%',
+    label: 'Class 10 Board Score',
+    context: 'Madhya Pradesh Board',
+    accent: '#a855f7',
+  },
+  {
+    id: 'merit',
+    numericTarget: 9,
+    decimals: 0,
+    suffix: 'th Rank',
+    displayValue: '9th Rank',
+    label: 'Madhya Pradesh State Merit List',
+    context: 'Statewide Merit Distinction',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'dsa',
+    numericTarget: 1000,
+    decimals: 0,
+    suffix: '+',
+    displayValue: '1000+',
+    label: 'Coding Problems Solved',
+    context: 'Across LeetCode, GFG & CodeChef',
+    accent: '#34d399',
+  },
+  {
+    id: 'class12',
+    numericTarget: 92,
+    decimals: 0,
+    suffix: '%',
+    displayValue: '92%',
+    label: 'Class 12 Board Score',
+    context: 'Higher Secondary',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'originals',
+    numericTarget: 7,
+    decimals: 0,
+    suffix: ' Originals',
+    displayValue: '7 Originals',
+    label: 'Full-Stack & Agentic AI Builds',
+    context: 'End-to-End Engineering Projects',
+    accent: '#fb7185',
   },
 ];
 
