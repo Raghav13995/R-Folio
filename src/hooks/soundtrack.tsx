@@ -126,9 +126,7 @@ type SoundtrackContextValue = {
 const SoundtrackContext = createContext<SoundtrackContextValue | null>(null);
 
 const AUDIO_BASE_VOLUME = 0.45;
-const AUDIO_DUCK_VOLUME = 0.08;
 const SYNTH_BASE_VOLUME = 0.36;
-const SYNTH_DUCK_VOLUME = 0.06;
 
 function makeOverdriveCurve(amount = 20) {
   const n = 512;
@@ -144,6 +142,7 @@ function makeOverdriveCurve(amount = 20) {
 export function SoundtrackProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(true);
   const [mutedByUser, setMutedByUser] = useState(false);
+  const [soloPaused, setSoloPaused] = useState(false);
   const [trackIdx, setTrackIdx] = useState(0);
 
   // HTML5 Audio element refs (for uploaded GTA Theme MP3)
@@ -325,7 +324,7 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
   // Playback controller switching cleanly between uploaded GTA MP3 and Web Audio synth tracks
   useEffect(() => {
     const el = ensureAudioEl();
-    if (!playing || mutedByUser) {
+    if (!playing || mutedByUser || soloPaused) {
       el.pause();
       stopSynthLoop();
       return;
@@ -387,7 +386,7 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pointerdown', unlockSynth, { capture: true });
       window.removeEventListener('keydown', unlockSynth, { capture: true });
     };
-  }, [playing, mutedByUser, track, ensureAudioEl, ensureSynth, triggerBass, triggerDrum, triggerGuitar, triggerWhistle, stopSynthLoop]);
+  }, [playing, mutedByUser, soloPaused, track, ensureAudioEl, ensureSynth, triggerBass, triggerDrum, triggerGuitar, triggerWhistle, stopSynthLoop]);
 
   useEffect(() => {
     return () => {
@@ -435,6 +434,9 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
   }, [ensureAudioEl, ensureSynth, fireEntryDrop, mutedByUser, track.kind]);
 
   const toggle = useCallback(() => {
+    setSoloPaused(false);
+    if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
+
     if (track.kind === 'audio') {
       const el = ensureAudioEl();
       if (!audioUnlockedRef.current && playing && el.paused) {
@@ -509,32 +511,19 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
     setPlaying(true);
   }, [ensureAudioEl, ensureSynth]);
 
+  // Pause background soundtrack completely while solo keyboard/tunes play, then resume automatically
   const duck = useCallback(
     (durationMs = 1100) => {
-      if (!playing) return;
-      if (track.kind === 'audio') {
-        const el = audioElRef.current;
-        if (!el || el.paused) return;
-        el.volume = AUDIO_DUCK_VOLUME;
-        if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
-        duckTimerRef.current = window.setTimeout(() => {
-          if (audioElRef.current) audioElRef.current.volume = AUDIO_BASE_VOLUME;
-        }, durationMs);
-        return;
-      }
-
-      if (!ctxRef.current || !masterRef.current) return;
-      const ctx = ctxRef.current;
-      const master = masterRef.current;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(SYNTH_DUCK_VOLUME, ctx.currentTime, 0.06);
+      if (!playing || mutedByUser) return;
+      setSoloPaused(true);
+      audioElRef.current?.pause();
+      stopSynthLoop();
       if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
       duckTimerRef.current = window.setTimeout(() => {
-        if (!ctxRef.current || !masterRef.current) return;
-        masterRef.current.gain.setTargetAtTime(SYNTH_BASE_VOLUME, ctxRef.current.currentTime, 0.3);
+        setSoloPaused(false);
       }, durationMs);
     },
-    [playing, track.kind],
+    [mutedByUser, playing, stopSynthLoop],
   );
 
   return (
