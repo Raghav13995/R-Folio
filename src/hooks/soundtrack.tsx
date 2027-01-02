@@ -1,62 +1,46 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-export type TrackId = 'gta-theme' | 'gta' | 'vice' | 'heist';
+export type TrackId = 'gta' | 'vice' | 'heist';
 
-type SynthStep = {
-  bass?: number;
-  whistle?: number;
-  glideFrom?: number;
-  guitar?: number;
-  drum?: 'kick' | 'snare' | 'hat';
-  accent?: boolean;
+export type SoundtrackTrack = {
+  id: TrackId;
+  name: string;
+  stepMs: number;
+  steps: {
+    bass?: number;
+    whistle?: number;
+    glideFrom?: number;
+    guitar?: number;
+    drum?: 'kick' | 'snare' | 'hat';
+    accent?: boolean;
+  }[];
 };
 
-export type SoundtrackTrack =
-  | {
-      id: 'gta-theme';
-      name: string;
-      kind: 'buffer';
-      src: string;
-    }
-  | {
-      id: 'gta' | 'vice' | 'heist';
-      name: string;
-      kind: 'synth';
-      stepMs: number;
-      steps: SynthStep[];
-    };
-
 /**
- * Combined Web Audio Engine (no background OS media-player persistence):
- * Track 1 (Default): Uploaded GTA MP3 (/assets/gta-theme.mp3) decoded into AudioBufferSourceNode.
- * Tracks 2-4: Built-in Web Audio synth grooves (GTA Groove, Vice Neon, Heist Riff).
+ * 3 GTA-inspired Web Audio tracks defaulting to ON ("GTA San Groove"):
+ * Track 1: West-Coast G-Funk synth bass + gliding high whistle lead + funk guitar stabs + 808 drums.
+ * Track 2: 80s Vice-City synth-rock drive.
+ * Track 3: High-tempo Heist overdrive electric guitar chase.
  */
 export const TRACKS: SoundtrackTrack[] = [
   {
-    id: 'gta-theme',
-    name: 'GTA Theme',
-    kind: 'buffer',
-    src: '/assets/gta-theme.mp3',
-  },
-  {
     id: 'gta',
     name: 'GTA Groove',
-    kind: 'synth',
-    stepMs: 158,
+    stepMs: 158, // ~95 BPM 16th-note groove -> classic West-Coast / San Andreas pocket
     steps: [
-      { bass: 98.0, whistle: 783.99, glideFrom: 587.33, drum: 'kick', accent: true },
+      { bass: 98.0, whistle: 783.99, glideFrom: 587.33, drum: 'kick', accent: true }, // G2 + D5->G5 glide
       { drum: 'hat' },
-      { guitar: 392.0, drum: 'hat' },
+      { guitar: 392.0, drum: 'hat' }, // Funk off-beat stab
       { bass: 98.0, drum: 'hat' },
-      { bass: 116.54, whistle: 932.33, glideFrom: 783.99, drum: 'snare', accent: true },
+      { bass: 116.54, whistle: 932.33, glideFrom: 783.99, drum: 'snare', accent: true }, // Bb2 + Bb5
       { drum: 'hat' },
       { guitar: 466.16, drum: 'hat' },
-      { bass: 130.81, whistle: 1046.5, drum: 'hat' },
-      { bass: 146.83, whistle: 932.33, glideFrom: 1046.5, drum: 'kick', accent: true },
+      { bass: 130.81, whistle: 1046.5, drum: 'hat' }, // C3 + C6
+      { bass: 146.83, whistle: 932.33, glideFrom: 1046.5, drum: 'kick', accent: true }, // D3 + Bb5
       { drum: 'hat' },
       { guitar: 440.0, drum: 'kick' },
-      { bass: 130.81, whistle: 783.99, drum: 'hat' },
-      { bass: 116.54, whistle: 698.46, glideFrom: 783.99, drum: 'snare', accent: true },
+      { bass: 130.81, whistle: 783.99, drum: 'hat' }, // G5
+      { bass: 116.54, whistle: 698.46, glideFrom: 783.99, drum: 'snare', accent: true }, // F5
       { drum: 'hat' },
       { guitar: 349.23, bass: 110.0, drum: 'hat' },
       { bass: 98.0, drum: 'hat' },
@@ -65,7 +49,6 @@ export const TRACKS: SoundtrackTrack[] = [
   {
     id: 'vice',
     name: 'Vice Neon',
-    kind: 'synth',
     stepMs: 150,
     steps: [
       { bass: 110.0, guitar: 220.0, drum: 'kick', accent: true },
@@ -89,7 +72,6 @@ export const TRACKS: SoundtrackTrack[] = [
   {
     id: 'heist',
     name: 'Heist Riff',
-    kind: 'synth',
     stepMs: 165,
     steps: [
       { bass: 82.41, guitar: 164.81, drum: 'kick', accent: true },
@@ -125,8 +107,8 @@ type SoundtrackContextValue = {
 
 const SoundtrackContext = createContext<SoundtrackContextValue | null>(null);
 
-const BUFFER_VOLUME = 0.45;
-const SYNTH_VOLUME = 0.36;
+const BASE_VOLUME = 0.36;
+const DUCK_VOLUME = 0.06;
 
 function makeOverdriveCurve(amount = 20) {
   const n = 512;
@@ -140,41 +122,30 @@ function makeOverdriveCurve(amount = 20) {
 }
 
 export function SoundtrackProvider({ children }: { children: ReactNode }) {
+  // GTA music ON by default; unlocks silently on mount or first gesture
   const [playing, setPlaying] = useState(true);
   const [mutedByUser, setMutedByUser] = useState(false);
-  const [soloPaused, setSoloPaused] = useState(false);
-  const [pageHidden, setPageHidden] = useState(() =>
-    typeof document !== 'undefined' ? document.visibilityState !== 'visible' : false,
-  );
   const [trackIdx, setTrackIdx] = useState(0);
 
-  // Unified AudioContext (runs inside active browser tab only — automatically freezes & suspends cleanly on screen lock / tab switch / Recents)
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const driveBusRef = useRef<WaveShaperNode | null>(null);
   const noiseBufRef = useRef<AudioBuffer | null>(null);
-
-  // Decoded MP3 buffer playback state
-  const mp3BufferRef = useRef<AudioBuffer | null>(null);
-  const mp3LoadingRef = useRef<Promise<AudioBuffer | null> | null>(null);
-  const mp3SourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const mp3OffsetRef = useRef(0);
-  const mp3StartTimeRef = useRef(0);
-
   const loopTimerRef = useRef<number | null>(null);
   const duckTimerRef = useRef<number | null>(null);
   const stepIdxRef = useRef(0);
 
   const track = TRACKS[trackIdx];
 
-  const ensureCtx = useCallback((allowResume = true) => {
+  // Shared audio graph (reuses ONE shared overdrive + cab filter bus to avoid GC/stutter)
+  const ensureAudio = useCallback(() => {
     const AudioCtx =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!ctxRef.current) {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.setValueAtTime(BUFFER_VOLUME, ctx.currentTime);
+      master.gain.setValueAtTime(BASE_VOLUME, ctx.currentTime);
       master.connect(ctx.destination);
 
       const drive = ctx.createWaveShaper();
@@ -194,133 +165,41 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       driveBusRef.current = drive;
       noiseBufRef.current = noiseBuf;
     }
-    if (allowResume && ctxRef.current.state === 'suspended' && document.visibilityState === 'visible') {
+    if (ctxRef.current.state === 'suspended') {
       ctxRef.current.resume().catch(() => {});
     }
     return { ctx: ctxRef.current, master: masterRef.current!, drive: driveBusRef.current! };
   }, []);
 
-  const stopBufferSource = useCallback(() => {
-    const src = mp3SourceRef.current;
-    const ctx = ctxRef.current;
-    const buf = mp3BufferRef.current;
-    if (src) {
-      if (ctx && buf && buf.duration > 0) {
-        const elapsed = Math.max(0, ctx.currentTime - mp3StartTimeRef.current);
-        mp3OffsetRef.current = (mp3OffsetRef.current + elapsed) % buf.duration;
-      }
-      try {
-        src.stop();
-      } catch {
-        /* already stopped */
-      }
-      src.disconnect();
-      mp3SourceRef.current = null;
-    }
-  }, []);
-
-  const stopSynthLoop = useCallback(() => {
-    if (loopTimerRef.current !== null) {
-      window.clearInterval(loopTimerRef.current);
-      loopTimerRef.current = null;
-    }
-  }, []);
-
-  const loadMp3Buffer = useCallback(async () => {
-    if (mp3BufferRef.current) return mp3BufferRef.current;
-    if (mp3LoadingRef.current) return mp3LoadingRef.current;
-    const audio = ensureCtx(false);
-    if (!audio) return null;
-
-    mp3LoadingRef.current = fetch('/assets/gta-theme.mp3')
-      .then((res) => res.arrayBuffer())
-      .then((arr) => audio.ctx.decodeAudioData(arr))
-      .then((decoded) => {
-        mp3BufferRef.current = decoded;
-        return decoded;
-      })
-      .catch(() => null);
-
-    return mp3LoadingRef.current;
-  }, [ensureCtx]);
-
-  const startBufferSource = useCallback(
-    async (resetOffset = false) => {
-      if (document.visibilityState !== 'visible') return;
-      const audio = ensureCtx(true);
-      if (!audio) return;
-      const buf = await loadMp3Buffer();
-      if (!buf || document.visibilityState !== 'visible' || mp3SourceRef.current) return;
-
-      if (resetOffset) mp3OffsetRef.current = 0;
-      const src = audio.ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      src.connect(audio.master);
-
-      audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
-      audio.master.gain.setTargetAtTime(BUFFER_VOLUME, audio.ctx.currentTime, 0.06);
-
-      const offset = mp3OffsetRef.current % buf.duration;
-      mp3StartTimeRef.current = audio.ctx.currentTime;
-      src.start(0, offset);
-      mp3SourceRef.current = src;
-    },
-    [ensureCtx, loadMp3Buffer],
-  );
-
-  // Immediately silence & suspend AudioContext synchronously on tab switch, screen lock, freeze, or mobile Recents
+  // Keep unlocking on any user gesture until AudioContext is genuinely running
   useEffect(() => {
-    const pauseImmediately = () => {
-      setPageHidden(true);
-      stopBufferSource();
-      stopSynthLoop();
-      if (ctxRef.current?.state === 'running') {
-        ctxRef.current.suspend().catch(() => {});
-      }
-    };
-
-    const syncVisibility = () => {
-      if (document.visibilityState !== 'visible') {
-        pauseImmediately();
+    if (mutedByUser) return;
+    ensureAudio();
+    const unlock = () => {
+      if (mutedByUser) return;
+      const audio = ensureAudio();
+      if (audio?.ctx.state === 'running') {
+        window.removeEventListener('pointerdown', unlock, { capture: true });
+        window.removeEventListener('keydown', unlock, { capture: true });
       } else {
-        setPageHidden(false);
+        audio?.ctx.resume().then(() => {
+          window.removeEventListener('pointerdown', unlock, { capture: true });
+          window.removeEventListener('keydown', unlock, { capture: true });
+        }).catch(() => {});
       }
     };
-
-    const isMobile =
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-
-    const onMobileFocus = () => {
-      if (document.visibilityState === 'visible') setPageHidden(false);
-    };
-
-    document.addEventListener('visibilitychange', syncVisibility);
-    document.addEventListener('freeze', pauseImmediately);
-    window.addEventListener('pagehide', pauseImmediately);
-    window.addEventListener('pageshow', syncVisibility);
-    if (isMobile) {
-      window.addEventListener('blur', pauseImmediately);
-      window.addEventListener('focus', onMobileFocus);
-    }
-
+    window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+    window.addEventListener('keydown', unlock, { passive: true, capture: true });
     return () => {
-      document.removeEventListener('visibilitychange', syncVisibility);
-      document.removeEventListener('freeze', pauseImmediately);
-      window.removeEventListener('pagehide', pauseImmediately);
-      window.removeEventListener('pageshow', syncVisibility);
-      if (isMobile) {
-        window.removeEventListener('blur', pauseImmediately);
-        window.removeEventListener('focus', onMobileFocus);
-      }
+      window.removeEventListener('pointerdown', unlock, { capture: true });
+      window.removeEventListener('keydown', unlock, { capture: true });
     };
-  }, [stopBufferSource, stopSynthLoop]);
+  }, [ensureAudio, mutedByUser]);
 
   const triggerBass = useCallback(
     (freq: number, dur: number) => {
-      const audio = ensureCtx(false);
-      if (!audio || audio.ctx.state !== 'running') return;
+      const audio = ensureAudio();
+      if (!audio) return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -335,13 +214,14 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.03);
     },
-    [ensureCtx],
+    [ensureAudio],
   );
 
+  // Classic GTA West-Coast sine whistle lead with pitch glide
   const triggerWhistle = useCallback(
     (freq: number, dur: number, glideFrom?: number) => {
-      const audio = ensureCtx(false);
-      if (!audio || audio.ctx.state !== 'running') return;
+      const audio = ensureAudio();
+      if (!audio) return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -357,13 +237,13 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.04);
     },
-    [ensureCtx],
+    [ensureAudio],
   );
 
   const triggerGuitar = useCallback(
     (freq: number, dur: number, gainLevel: number, delaySec = 0) => {
-      const audio = ensureCtx(false);
-      if (!audio || audio.ctx.state !== 'running') return;
+      const audio = ensureAudio();
+      if (!audio) return;
       const { ctx, drive } = audio;
       const t0 = ctx.currentTime + delaySec;
       const osc = ctx.createOscillator();
@@ -378,13 +258,13 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.04);
     },
-    [ensureCtx],
+    [ensureAudio],
   );
 
   const triggerDrum = useCallback(
     (type: 'kick' | 'snare' | 'hat') => {
-      const audio = ensureCtx(false);
-      if (!audio || audio.ctx.state !== 'running') return;
+      const audio = ensureAudio();
+      if (!audio) return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       if (type === 'kick') {
@@ -412,53 +292,44 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       src.start(t0);
       src.stop(t0 + (type === 'snare' ? 0.12 : 0.045));
     },
-    [ensureCtx],
+    [ensureAudio],
   );
 
-  // Unified foreground playback controller for both decoded GTA Theme MP3 buffer and Web Audio synth loops
+  // GTA "Mission Start" power chord + West-Coast drop sting
+  const fireEntryDrop = useCallback(() => {
+    const audio = ensureAudio();
+    if (!audio) return;
+    const { ctx, master } = audio;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(BASE_VOLUME, ctx.currentTime);
+    triggerDrum('kick');
+    triggerGuitar(98.0, 0.65, 0.24, 0);
+    triggerGuitar(146.83, 0.65, 0.2, 0.01);
+    triggerWhistle(783.99, 0.55, 523.25);
+  }, [ensureAudio, triggerDrum, triggerGuitar, triggerWhistle]);
+
+  const stopLoop = useCallback(() => {
+    if (loopTimerRef.current !== null) {
+      window.clearInterval(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    if (!playing || mutedByUser || soloPaused || pageHidden) {
-      stopBufferSource();
-      stopSynthLoop();
-      if (pageHidden && ctxRef.current?.state === 'running') {
-        ctxRef.current.suspend().catch(() => {});
-      }
+    if (!playing) {
+      stopLoop();
       return;
     }
-
-    const audio = ensureCtx(true);
+    const audio = ensureAudio();
     if (!audio) return;
-
-    const unlockOnGesture = () => {
-      if (document.visibilityState !== 'visible' || mutedByUser || soloPaused) return;
-      const ctxAudio = ensureCtx(true);
-      if (track.kind === 'buffer' && !mp3SourceRef.current) {
-        void startBufferSource(false);
-      }
-      if (ctxAudio?.ctx.state === 'running') {
-        window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
-        window.removeEventListener('keydown', unlockOnGesture, { capture: true });
-      }
-    };
-    window.addEventListener('pointerdown', unlockOnGesture, { passive: true, capture: true });
-    window.addEventListener('keydown', unlockOnGesture, { passive: true, capture: true });
-
-    if (track.kind === 'buffer') {
-      stopSynthLoop();
-      void startBufferSource(false);
-      return () => {
-        stopBufferSource();
-        window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
-        window.removeEventListener('keydown', unlockOnGesture, { capture: true });
-      };
-    }
-
-    // Synth track mode
-    stopBufferSource();
-    audio.master.gain.setTargetAtTime(SYNTH_VOLUME, audio.ctx.currentTime, 0.1);
+    masterRef.current?.gain.setTargetAtTime(BASE_VOLUME, audio.ctx.currentTime, 0.12);
 
     const runStep = () => {
-      if (document.visibilityState !== 'visible' || !ctxRef.current || ctxRef.current.state !== 'running') return;
+      if (!ctxRef.current) return;
+      if (ctxRef.current.state === 'suspended') {
+        ctxRef.current.resume().catch(() => {});
+        return;
+      }
       const step = track.steps[stepIdxRef.current % track.steps.length];
       stepIdxRef.current += 1;
       const len = track.stepMs / 1000;
@@ -472,103 +343,79 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
     loopTimerRef.current = window.setInterval(runStep, track.stepMs);
 
     return () => {
-      stopSynthLoop();
-      window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
-      window.removeEventListener('keydown', unlockOnGesture, { capture: true });
+      stopLoop();
     };
-  }, [
-    playing,
-    mutedByUser,
-    soloPaused,
-    pageHidden,
-    track,
-    ensureCtx,
-    startBufferSource,
-    stopBufferSource,
-    stopSynthLoop,
-    triggerBass,
-    triggerDrum,
-    triggerGuitar,
-    triggerWhistle,
-  ]);
+  }, [playing, track, ensureAudio, triggerBass, triggerDrum, triggerGuitar, triggerWhistle, stopLoop]);
 
   useEffect(() => {
     return () => {
-      stopBufferSource();
-      stopSynthLoop();
+      stopLoop();
       if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
       ctxRef.current?.close().catch(() => {});
     };
-  }, [stopBufferSource, stopSynthLoop]);
+  }, [stopLoop]);
 
   const start = useCallback(() => {
     if (mutedByUser) return;
-    ensureCtx(true);
+    ensureAudio();
     setPlaying(true);
-  }, [ensureCtx, mutedByUser]);
+  }, [ensureAudio, mutedByUser]);
 
   const enterWithRiff = useCallback(() => {
     if (mutedByUser) return;
-    ensureCtx(true);
+    ensureAudio();
+    fireEntryDrop();
+    stepIdxRef.current = 0;
     setPlaying(true);
-    if (track.kind === 'buffer' && !mp3SourceRef.current) {
-      void startBufferSource(false);
-    } else {
-      stepIdxRef.current = 0;
-    }
-  }, [ensureCtx, mutedByUser, startBufferSource, track.kind]);
+  }, [ensureAudio, fireEntryDrop, mutedByUser]);
 
   const toggle = useCallback(() => {
-    setSoloPaused(false);
-    if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
-
     const wasSuspended = ctxRef.current?.state === 'suspended';
-    const audio = ensureCtx(true);
+    const audio = ensureAudio();
     if (wasSuspended && playing) {
+      // First click while browser suspended autoplay: unlock audio instead of muting
       setMutedByUser(false);
-      if (track.kind === 'buffer' && !mp3SourceRef.current) {
-        void startBufferSource(false);
+      audio?.ctx.resume().catch(() => {});
+      if (audio) {
+        audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+        audio.master.gain.setTargetAtTime(BASE_VOLUME, audio.ctx.currentTime, 0.08);
       }
       return;
     }
-
     setPlaying((wasPlaying) => {
       const next = !wasPlaying;
       setMutedByUser(!next);
-      if (!next) {
-        stopBufferSource();
-        stopSynthLoop();
-        if (audio) {
-          audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
-          audio.master.gain.setTargetAtTime(0.0001, audio.ctx.currentTime, 0.08);
-        }
+      if (audio) {
+        const { ctx, master } = audio;
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setTargetAtTime(next ? BASE_VOLUME : 0.0001, ctx.currentTime, 0.12);
       }
       return next;
     });
-  }, [ensureCtx, playing, startBufferSource, stopBufferSource, stopSynthLoop, track.kind]);
+  }, [ensureAudio, playing]);
 
   const nextTrack = useCallback(() => {
     setMutedByUser(false);
-    setSoloPaused(false);
-    ensureCtx(true);
+    ensureAudio();
     stepIdxRef.current = 0;
     setTrackIdx((i) => (i + 1) % TRACKS.length);
     setPlaying(true);
-  }, [ensureCtx]);
+  }, [ensureAudio]);
 
-  // Pause background soundtrack completely while solo keyboard/tunes play, then resume automatically
   const duck = useCallback(
     (durationMs = 1100) => {
-      if (!playing || mutedByUser) return;
-      setSoloPaused(true);
-      stopBufferSource();
-      stopSynthLoop();
+      if (!playing || !ctxRef.current || !masterRef.current) return;
+      const ctx = ctxRef.current;
+      const master = masterRef.current;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(DUCK_VOLUME, ctx.currentTime, 0.06);
       if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
       duckTimerRef.current = window.setTimeout(() => {
-        setSoloPaused(false);
+        if (!ctxRef.current || !masterRef.current) return;
+        masterRef.current.gain.setTargetAtTime(BASE_VOLUME, ctxRef.current.currentTime, 0.3);
       }, durationMs);
     },
-    [mutedByUser, playing, stopBufferSource, stopSynthLoop],
+    [playing],
   );
 
   return (
