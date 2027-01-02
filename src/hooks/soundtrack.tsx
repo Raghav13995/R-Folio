@@ -15,7 +15,7 @@ export type SoundtrackTrack =
   | {
       id: 'gta-theme';
       name: string;
-      kind: 'audio';
+      kind: 'buffer';
       src: string;
     }
   | {
@@ -27,15 +27,15 @@ export type SoundtrackTrack =
     };
 
 /**
- * Combined Soundtrack Library:
- * Track 1 (Default): User's uploaded GTA MP3 (/assets/gta-theme.mp3).
+ * Combined Web Audio Engine (no background OS media-player persistence):
+ * Track 1 (Default): Uploaded GTA MP3 (/assets/gta-theme.mp3) decoded into AudioBufferSourceNode.
  * Tracks 2-4: Built-in Web Audio synth grooves (GTA Groove, Vice Neon, Heist Riff).
  */
 export const TRACKS: SoundtrackTrack[] = [
   {
     id: 'gta-theme',
     name: 'GTA Theme',
-    kind: 'audio',
+    kind: 'buffer',
     src: '/assets/gta-theme.mp3',
   },
   {
@@ -125,8 +125,8 @@ type SoundtrackContextValue = {
 
 const SoundtrackContext = createContext<SoundtrackContextValue | null>(null);
 
-const AUDIO_BASE_VOLUME = 0.45;
-const SYNTH_BASE_VOLUME = 0.36;
+const BUFFER_VOLUME = 0.45;
+const SYNTH_VOLUME = 0.36;
 
 function makeOverdriveCurve(amount = 20) {
   const n = 512;
@@ -143,42 +143,38 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(true);
   const [mutedByUser, setMutedByUser] = useState(false);
   const [soloPaused, setSoloPaused] = useState(false);
+  const [pageHidden, setPageHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.visibilityState !== 'visible' : false,
+  );
   const [trackIdx, setTrackIdx] = useState(0);
 
-  // HTML5 Audio element refs (for uploaded GTA Theme MP3)
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
-  const audioUnlockedRef = useRef(false);
-
-  // Web Audio Synth refs (for GTA Groove, Vice Neon, Heist Riff)
+  // Unified AudioContext (runs inside active browser tab only — automatically freezes & suspends cleanly on screen lock / tab switch / Recents)
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const driveBusRef = useRef<WaveShaperNode | null>(null);
   const noiseBufRef = useRef<AudioBuffer | null>(null);
+
+  // Decoded MP3 buffer playback state
+  const mp3BufferRef = useRef<AudioBuffer | null>(null);
+  const mp3LoadingRef = useRef<Promise<AudioBuffer | null> | null>(null);
+  const mp3SourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const mp3OffsetRef = useRef(0);
+  const mp3StartTimeRef = useRef(0);
+
   const loopTimerRef = useRef<number | null>(null);
   const duckTimerRef = useRef<number | null>(null);
   const stepIdxRef = useRef(0);
 
   const track = TRACKS[trackIdx];
 
-  const ensureAudioEl = useCallback(() => {
-    if (!audioElRef.current) {
-      const el = new Audio('/assets/gta-theme.mp3');
-      el.loop = true;
-      el.preload = 'auto';
-      el.volume = AUDIO_BASE_VOLUME;
-      audioElRef.current = el;
-    }
-    return audioElRef.current;
-  }, []);
-
-  const ensureSynth = useCallback(() => {
+  const ensureCtx = useCallback((allowResume = true) => {
     const AudioCtx =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!ctxRef.current) {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.setValueAtTime(SYNTH_BASE_VOLUME, ctx.currentTime);
+      master.gain.setValueAtTime(BUFFER_VOLUME, ctx.currentTime);
       master.connect(ctx.destination);
 
       const drive = ctx.createWaveShaper();
@@ -198,16 +194,133 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       driveBusRef.current = drive;
       noiseBufRef.current = noiseBuf;
     }
-    if (ctxRef.current.state === 'suspended') {
+    if (allowResume && ctxRef.current.state === 'suspended' && document.visibilityState === 'visible') {
       ctxRef.current.resume().catch(() => {});
     }
     return { ctx: ctxRef.current, master: masterRef.current!, drive: driveBusRef.current! };
   }, []);
 
+  const stopBufferSource = useCallback(() => {
+    const src = mp3SourceRef.current;
+    const ctx = ctxRef.current;
+    const buf = mp3BufferRef.current;
+    if (src) {
+      if (ctx && buf && buf.duration > 0) {
+        const elapsed = Math.max(0, ctx.currentTime - mp3StartTimeRef.current);
+        mp3OffsetRef.current = (mp3OffsetRef.current + elapsed) % buf.duration;
+      }
+      try {
+        src.stop();
+      } catch {
+        /* already stopped */
+      }
+      src.disconnect();
+      mp3SourceRef.current = null;
+    }
+  }, []);
+
+  const stopSynthLoop = useCallback(() => {
+    if (loopTimerRef.current !== null) {
+      window.clearInterval(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
+  }, []);
+
+  const loadMp3Buffer = useCallback(async () => {
+    if (mp3BufferRef.current) return mp3BufferRef.current;
+    if (mp3LoadingRef.current) return mp3LoadingRef.current;
+    const audio = ensureCtx(false);
+    if (!audio) return null;
+
+    mp3LoadingRef.current = fetch('/assets/gta-theme.mp3')
+      .then((res) => res.arrayBuffer())
+      .then((arr) => audio.ctx.decodeAudioData(arr))
+      .then((decoded) => {
+        mp3BufferRef.current = decoded;
+        return decoded;
+      })
+      .catch(() => null);
+
+    return mp3LoadingRef.current;
+  }, [ensureCtx]);
+
+  const startBufferSource = useCallback(
+    async (resetOffset = false) => {
+      if (document.visibilityState !== 'visible') return;
+      const audio = ensureCtx(true);
+      if (!audio) return;
+      const buf = await loadMp3Buffer();
+      if (!buf || document.visibilityState !== 'visible' || mp3SourceRef.current) return;
+
+      if (resetOffset) mp3OffsetRef.current = 0;
+      const src = audio.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(audio.master);
+
+      audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+      audio.master.gain.setTargetAtTime(BUFFER_VOLUME, audio.ctx.currentTime, 0.06);
+
+      const offset = mp3OffsetRef.current % buf.duration;
+      mp3StartTimeRef.current = audio.ctx.currentTime;
+      src.start(0, offset);
+      mp3SourceRef.current = src;
+    },
+    [ensureCtx, loadMp3Buffer],
+  );
+
+  // Immediately silence & suspend AudioContext synchronously on tab switch, screen lock, freeze, or mobile Recents
+  useEffect(() => {
+    const pauseImmediately = () => {
+      setPageHidden(true);
+      stopBufferSource();
+      stopSynthLoop();
+      if (ctxRef.current?.state === 'running') {
+        ctxRef.current.suspend().catch(() => {});
+      }
+    };
+
+    const syncVisibility = () => {
+      if (document.visibilityState !== 'visible') {
+        pauseImmediately();
+      } else {
+        setPageHidden(false);
+      }
+    };
+
+    const isMobile =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+    const onMobileFocus = () => {
+      if (document.visibilityState === 'visible') setPageHidden(false);
+    };
+
+    document.addEventListener('visibilitychange', syncVisibility);
+    document.addEventListener('freeze', pauseImmediately);
+    window.addEventListener('pagehide', pauseImmediately);
+    window.addEventListener('pageshow', syncVisibility);
+    if (isMobile) {
+      window.addEventListener('blur', pauseImmediately);
+      window.addEventListener('focus', onMobileFocus);
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
+      document.removeEventListener('freeze', pauseImmediately);
+      window.removeEventListener('pagehide', pauseImmediately);
+      window.removeEventListener('pageshow', syncVisibility);
+      if (isMobile) {
+        window.removeEventListener('blur', pauseImmediately);
+        window.removeEventListener('focus', onMobileFocus);
+      }
+    };
+  }, [stopBufferSource, stopSynthLoop]);
+
   const triggerBass = useCallback(
     (freq: number, dur: number) => {
-      const audio = ensureSynth();
-      if (!audio) return;
+      const audio = ensureCtx(false);
+      if (!audio || audio.ctx.state !== 'running') return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -222,13 +335,13 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.03);
     },
-    [ensureSynth],
+    [ensureCtx],
   );
 
   const triggerWhistle = useCallback(
     (freq: number, dur: number, glideFrom?: number) => {
-      const audio = ensureSynth();
-      if (!audio) return;
+      const audio = ensureCtx(false);
+      if (!audio || audio.ctx.state !== 'running') return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -244,13 +357,13 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.04);
     },
-    [ensureSynth],
+    [ensureCtx],
   );
 
   const triggerGuitar = useCallback(
     (freq: number, dur: number, gainLevel: number, delaySec = 0) => {
-      const audio = ensureSynth();
-      if (!audio) return;
+      const audio = ensureCtx(false);
+      if (!audio || audio.ctx.state !== 'running') return;
       const { ctx, drive } = audio;
       const t0 = ctx.currentTime + delaySec;
       const osc = ctx.createOscillator();
@@ -265,13 +378,13 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       osc.start(t0);
       osc.stop(t0 + dur + 0.04);
     },
-    [ensureSynth],
+    [ensureCtx],
   );
 
   const triggerDrum = useCallback(
     (type: 'kick' | 'snare' | 'hat') => {
-      const audio = ensureSynth();
-      if (!audio) return;
+      const audio = ensureCtx(false);
+      if (!audio || audio.ctx.state !== 'running') return;
       const { ctx, master } = audio;
       const t0 = ctx.currentTime;
       if (type === 'kick') {
@@ -299,70 +412,53 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       src.start(t0);
       src.stop(t0 + (type === 'snare' ? 0.12 : 0.045));
     },
-    [ensureSynth],
+    [ensureCtx],
   );
 
-  const fireEntryDrop = useCallback(() => {
-    const audio = ensureSynth();
-    if (!audio) return;
-    const { ctx, master } = audio;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(SYNTH_BASE_VOLUME, ctx.currentTime);
-    triggerDrum('kick');
-    triggerGuitar(98.0, 0.65, 0.24, 0);
-    triggerGuitar(146.83, 0.65, 0.2, 0.01);
-    triggerWhistle(783.99, 0.55, 523.25);
-  }, [ensureSynth, triggerDrum, triggerGuitar, triggerWhistle]);
-
-  const stopSynthLoop = useCallback(() => {
-    if (loopTimerRef.current !== null) {
-      window.clearInterval(loopTimerRef.current);
-      loopTimerRef.current = null;
-    }
-  }, []);
-
-  // Playback controller switching cleanly between uploaded GTA MP3 and Web Audio synth tracks
+  // Unified foreground playback controller for both decoded GTA Theme MP3 buffer and Web Audio synth loops
   useEffect(() => {
-    const el = ensureAudioEl();
-    if (!playing || mutedByUser || soloPaused) {
-      el.pause();
+    if (!playing || mutedByUser || soloPaused || pageHidden) {
+      stopBufferSource();
       stopSynthLoop();
+      if (pageHidden && ctxRef.current?.state === 'running') {
+        ctxRef.current.suspend().catch(() => {});
+      }
       return;
     }
 
-    if (track.kind === 'audio') {
+    const audio = ensureCtx(true);
+    if (!audio) return;
+
+    const unlockOnGesture = () => {
+      if (document.visibilityState !== 'visible' || mutedByUser || soloPaused) return;
+      const ctxAudio = ensureCtx(true);
+      if (track.kind === 'buffer' && !mp3SourceRef.current) {
+        void startBufferSource(false);
+      }
+      if (ctxAudio?.ctx.state === 'running') {
+        window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
+        window.removeEventListener('keydown', unlockOnGesture, { capture: true });
+      }
+    };
+    window.addEventListener('pointerdown', unlockOnGesture, { passive: true, capture: true });
+    window.addEventListener('keydown', unlockOnGesture, { passive: true, capture: true });
+
+    if (track.kind === 'buffer') {
       stopSynthLoop();
-      const tryPlay = () => {
-        if (mutedByUser) return;
-        el.play()
-          .then(() => {
-            audioUnlockedRef.current = true;
-            window.removeEventListener('pointerdown', tryPlay, { capture: true });
-            window.removeEventListener('keydown', tryPlay, { capture: true });
-          })
-          .catch(() => {});
-      };
-      tryPlay();
-      window.addEventListener('pointerdown', tryPlay, { passive: true, capture: true });
-      window.addEventListener('keydown', tryPlay, { passive: true, capture: true });
+      void startBufferSource(false);
       return () => {
-        window.removeEventListener('pointerdown', tryPlay, { capture: true });
-        window.removeEventListener('keydown', tryPlay, { capture: true });
+        stopBufferSource();
+        window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
+        window.removeEventListener('keydown', unlockOnGesture, { capture: true });
       };
     }
 
     // Synth track mode
-    el.pause();
-    const audio = ensureSynth();
-    if (!audio) return;
-    masterRef.current?.gain.setTargetAtTime(SYNTH_BASE_VOLUME, audio.ctx.currentTime, 0.12);
+    stopBufferSource();
+    audio.master.gain.setTargetAtTime(SYNTH_VOLUME, audio.ctx.currentTime, 0.1);
 
     const runStep = () => {
-      if (!ctxRef.current) return;
-      if (ctxRef.current.state === 'suspended') {
-        ctxRef.current.resume().catch(() => {});
-        return;
-      }
+      if (document.visibilityState !== 'visible' || !ctxRef.current || ctxRef.current.state !== 'running') return;
       const step = track.steps[stepIdxRef.current % track.steps.length];
       stepIdxRef.current += 1;
       const len = track.stepMs / 1000;
@@ -372,158 +468,107 @@ export function SoundtrackProvider({ children }: { children: ReactNode }) {
       if (step.guitar) triggerGuitar(step.guitar, step.accent ? len * 1.3 : len * 0.75, step.accent ? 0.16 : 0.11);
     };
 
-    const unlockSynth = () => {
-      if (!mutedByUser) ensureSynth();
-    };
-    window.addEventListener('pointerdown', unlockSynth, { passive: true, capture: true });
-    window.addEventListener('keydown', unlockSynth, { passive: true, capture: true });
-
     runStep();
     loopTimerRef.current = window.setInterval(runStep, track.stepMs);
 
     return () => {
       stopSynthLoop();
-      window.removeEventListener('pointerdown', unlockSynth, { capture: true });
-      window.removeEventListener('keydown', unlockSynth, { capture: true });
+      window.removeEventListener('pointerdown', unlockOnGesture, { capture: true });
+      window.removeEventListener('keydown', unlockOnGesture, { capture: true });
     };
-  }, [playing, mutedByUser, soloPaused, track, ensureAudioEl, ensureSynth, triggerBass, triggerDrum, triggerGuitar, triggerWhistle, stopSynthLoop]);
+  }, [
+    playing,
+    mutedByUser,
+    soloPaused,
+    pageHidden,
+    track,
+    ensureCtx,
+    startBufferSource,
+    stopBufferSource,
+    stopSynthLoop,
+    triggerBass,
+    triggerDrum,
+    triggerGuitar,
+    triggerWhistle,
+  ]);
 
   useEffect(() => {
     return () => {
+      stopBufferSource();
       stopSynthLoop();
       if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
-      if (audioElRef.current) {
-        audioElRef.current.pause();
-        audioElRef.current.src = '';
-        audioElRef.current = null;
-      }
       ctxRef.current?.close().catch(() => {});
     };
-  }, [stopSynthLoop]);
+  }, [stopBufferSource, stopSynthLoop]);
 
   const start = useCallback(() => {
     if (mutedByUser) return;
+    ensureCtx(true);
     setPlaying(true);
-    if (track.kind === 'audio') {
-      ensureAudioEl()
-        .play()
-        .then(() => {
-          audioUnlockedRef.current = true;
-        })
-        .catch(() => {});
-    } else {
-      ensureSynth();
-    }
-  }, [ensureAudioEl, ensureSynth, mutedByUser, track.kind]);
+  }, [ensureCtx, mutedByUser]);
 
   const enterWithRiff = useCallback(() => {
     if (mutedByUser) return;
+    ensureCtx(true);
     setPlaying(true);
-    if (track.kind === 'audio') {
-      ensureAudioEl()
-        .play()
-        .then(() => {
-          audioUnlockedRef.current = true;
-        })
-        .catch(() => {});
+    if (track.kind === 'buffer' && !mp3SourceRef.current) {
+      void startBufferSource(false);
     } else {
-      ensureSynth();
-      fireEntryDrop();
       stepIdxRef.current = 0;
     }
-  }, [ensureAudioEl, ensureSynth, fireEntryDrop, mutedByUser, track.kind]);
+  }, [ensureCtx, mutedByUser, startBufferSource, track.kind]);
 
   const toggle = useCallback(() => {
     setSoloPaused(false);
     if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
 
-    if (track.kind === 'audio') {
-      const el = ensureAudioEl();
-      if (!audioUnlockedRef.current && playing && el.paused) {
-        setMutedByUser(false);
-        el.play()
-          .then(() => {
-            audioUnlockedRef.current = true;
-          })
-          .catch(() => {});
-        return;
+    const wasSuspended = ctxRef.current?.state === 'suspended';
+    const audio = ensureCtx(true);
+    if (wasSuspended && playing) {
+      setMutedByUser(false);
+      if (track.kind === 'buffer' && !mp3SourceRef.current) {
+        void startBufferSource(false);
       }
-      setPlaying((wasPlaying) => {
-        const next = !wasPlaying;
-        setMutedByUser(!next);
-        if (next) {
-          el.play()
-            .then(() => {
-              audioUnlockedRef.current = true;
-            })
-            .catch(() => {});
-        } else {
-          el.pause();
-        }
-        return next;
-      });
       return;
     }
 
-    const wasSuspended = ctxRef.current?.state === 'suspended';
-    const audio = ensureSynth();
-    if (wasSuspended && playing) {
-      setMutedByUser(false);
-      audio?.ctx.resume().catch(() => {});
-      if (audio) {
-        audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
-        audio.master.gain.setTargetAtTime(SYNTH_BASE_VOLUME, audio.ctx.currentTime, 0.08);
-      }
-      return;
-    }
     setPlaying((wasPlaying) => {
       const next = !wasPlaying;
       setMutedByUser(!next);
-      if (audio) {
-        const { ctx, master } = audio;
-        master.gain.cancelScheduledValues(ctx.currentTime);
-        master.gain.setTargetAtTime(next ? SYNTH_BASE_VOLUME : 0.0001, ctx.currentTime, 0.12);
+      if (!next) {
+        stopBufferSource();
+        stopSynthLoop();
+        if (audio) {
+          audio.master.gain.cancelScheduledValues(audio.ctx.currentTime);
+          audio.master.gain.setTargetAtTime(0.0001, audio.ctx.currentTime, 0.08);
+        }
       }
       return next;
     });
-  }, [ensureAudioEl, ensureSynth, playing, track.kind]);
+  }, [ensureCtx, playing, startBufferSource, stopBufferSource, stopSynthLoop, track.kind]);
 
   const nextTrack = useCallback(() => {
     setMutedByUser(false);
+    setSoloPaused(false);
+    ensureCtx(true);
     stepIdxRef.current = 0;
-    setTrackIdx((i) => {
-      const nextIdx = (i + 1) % TRACKS.length;
-      const next = TRACKS[nextIdx];
-      if (next.kind === 'audio') {
-        const el = ensureAudioEl();
-        el.currentTime = 0;
-        el.play()
-          .then(() => {
-            audioUnlockedRef.current = true;
-          })
-          .catch(() => {});
-      } else {
-        audioElRef.current?.pause();
-        ensureSynth();
-      }
-      return nextIdx;
-    });
+    setTrackIdx((i) => (i + 1) % TRACKS.length);
     setPlaying(true);
-  }, [ensureAudioEl, ensureSynth]);
+  }, [ensureCtx]);
 
   // Pause background soundtrack completely while solo keyboard/tunes play, then resume automatically
   const duck = useCallback(
     (durationMs = 1100) => {
       if (!playing || mutedByUser) return;
       setSoloPaused(true);
-      audioElRef.current?.pause();
+      stopBufferSource();
       stopSynthLoop();
       if (duckTimerRef.current) clearTimeout(duckTimerRef.current);
       duckTimerRef.current = window.setTimeout(() => {
         setSoloPaused(false);
       }, durationMs);
     },
-    [mutedByUser, playing, stopSynthLoop],
+    [mutedByUser, playing, stopBufferSource, stopSynthLoop],
   );
 
   return (
